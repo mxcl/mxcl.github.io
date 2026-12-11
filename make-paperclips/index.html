@@ -113,6 +113,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .proj:disabled{opacity:.55;border-style:dashed}
 .proj:hover:not(:disabled) em{color:inherit}
 .proj.done{animation:done .5s forwards}
+.proj.key{position:relative;overflow:hidden;border-color:var(--acc);animation:in .9s ease-out,keyglow 1.8s ease-out .9s infinite}
+.proj.key::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;background:linear-gradient(100deg,transparent,var(--acc),transparent);opacity:.28;transform:translateX(-120%);animation:keysweep 2.6s ease-in-out .6s infinite;pointer-events:none}
+.proj.key b span::before{content:"";display:inline-block;width:6px;height:6px;margin-right:7px;background:var(--acc);transform:rotate(45deg);animation:keyblink 1.2s steps(2,jump-none) infinite;vertical-align:1px}
+.proj.key.done{animation:done .5s forwards}
+@keyframes keyglow{0%{box-shadow:0 0 0 0 var(--acc)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@keyframes keysweep{0%{transform:translateX(-120%)}55%,100%{transform:translateX(330%)}}
+@keyframes keyblink{0%{opacity:1}100%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.proj.key,.proj.key::after,.proj.key b span::before{animation:none}}
 @keyframes done{to{opacity:0;transform:translateX(14px)}}
 #log:empty{display:none}
 #log{padding-top:8px;border-top:1px solid var(--ink);margin-top:auto;background:var(--bgt)}

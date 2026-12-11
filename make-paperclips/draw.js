@@ -244,7 +244,7 @@ function sBench(s) {
     const sub = s.stage <= 1 && s.wire < 1 ? 'no wire · offcuts' : '';
     drawLoose();
     c.strokeStyle = ink(1);
-    drawButton('MAKE PAPERCLIP', sub, V.btn);
+    if (V.show > 0.01) { ga(V.show); drawButton('MAKE PAPERCLIP', sub, V.btn); ga(1); }   // held back while the introduction is still arriving
     V.btnRect = { x: TX + (BTN.x - 120) * S, y: TY + (BTN.y - 30) * S, w: 240 * S, h: 60 * S };
   }
 }
@@ -328,7 +328,7 @@ function sPlant(s) {
   // Bay 2: the machine in use is the bench itself, drawn over this scene. Every full one behind it is the whole machine again.
   { const BS = SLOT[1].s, w = 960 * BS, h = 860 * BS, nr = runFormers(s, I);   // wire goes to the oldest machines first
     stack('f', SLOT[1].x, SLOT[1].y - h / 2, w, h, 470, s.formers, null, (k, al) => { c.translate(0, h / 2); c.scale(BS, BS); const S1 = S; S *= BS; machineBack(s, det, al, k, Math.round(clamp(nr - k * 12, 0, 12))); S = S1; }); }
-  // Bays 1 and 3, at the two ends of the floor: a frame is three rows of two
+  // Bays 1 and 3, at the two ends of the floor: a drawing frame is three rows of two, a packing frame two rows of two
   stack('d', -SX, 160, 144, 172, 700, s.drawers, (i, on, fine, k) => {
     const x = -41 + (i % 2) * 62, y = 38 + Math.floor(i / 2) * 50, t = V.fl[0] * 9 + i + k;
     if (!on) { mount(x + 8, y, 44, 30); return; }
@@ -337,7 +337,7 @@ function sPlant(s) {
     if (fine) { line(x, y, x + Math.cos(t) * 12, y + Math.sin(t) * 12); line(x, y - 12, x + 26, y - 6); line(x, y + 12, x + 26, y + 6); }
   });
   stack('p', SX, 160, 144, 172, 700, s.packers, (i, on, fine, k) => {
-    const x = -31 + (i % 2) * 62, y = 42 + Math.floor(i / 2) * 50;
+    const x = -31 + (i % 2) * 62, y = 60 + Math.floor(i / 2) * 66;
     if (!on) { mount(x, y, 36, 28); return; }
     c.strokeStyle = ink(0.85); lw(0.9); c.strokeRect(x - 16, y - 12, 32, 26);
     if (s.done.sealer) { circ(x + 22, y - 4, 4); line(x + 16, y - 4, x + 18, y - 4); if (fine) { circ(x + 22, y - 4, 1.2); line(x - 16, y + 1, x + 16, y + 1); line(x - 16, y + 4, x + 16, y + 4); } }
@@ -642,11 +642,35 @@ function sPlanet(s) {
     }
     if (!live && s.globe && S * SLOT[3].s < 0.2) {
       const sl = SLOT[3]; c.strokeStyle = ink(0.5); lw(0.7); line(sl.x + 22, sl.y - 16, sl.x + 60, sl.y - 44); line(sl.x + 60, sl.y - 44, sl.x + 80, sl.y - 44); text('ORIGIN', sl.x + 84, sl.y - 44, 9, 'left', ink(0.6));
-      if (det) { text('FIG. 4 — DISTRIBUTION OF FACTORIES', 0, cy + R + 44, 10, 'center', ink(0.55)); const nr = s.mkt ? s.mkt.rivals.reduce((a, r) => a + (r.st === 0 ? r.f : 0), 0) : 0; text(num(1 + nf) + ' FACTOR' + (nf ? 'IES' : 'Y') + (nu ? ' · ' + nu + ' BUILDING' : '') + (nr ? ' · ' + nr + ' NOT OURS' : '') + (s.op ? ' · APPROVAL ' + Math.round(s.op.a * 100) + '%' : ''), 0, cy + R + 60, 9, 'center', ink(0.7));
+      if (det) { text('FIG. 4 — DISTRIBUTION OF FACTORIES', 0, cy + R + 44, 10, 'center', ink(0.55)); const nr = s.mkt ? s.mkt.rivals.reduce((a, r) => a + (r.st === 0 ? r.f : 0), 0) : 0; text(num(1 + nf) + ' FACTOR' + (nf ? 'IES' : 'Y') + (nu ? ' · ' + nu + ' BUILDING' : '') + (nr ? ' · ' + nr + ' NOT OURS' : '') + (s.op ? ' · APPROVAL ' + Math.round(s.op.a * 100) + '%' : '') + (s.cen && s.stage === 3 ? ' · YEAR ' + Math.floor(s.cen.y) : ''), 0, cy + R + 60, 9, 'center', ink(0.7));
         const lw_ = SIM.LAWS.filter((l, i) => SIM.law(s, i)).map(l => l[0].toUpperCase()); if (lw_.length) text('IN FORCE: ' + lw_.join(' · '), 0, cy + R + 76, 9, 'center', acc(1));
-        if (s.per && s.stage === 3) { text(s.per.a >= 1 ? 'NO OBJECTIONS' : 'IN AGREEMENT ' + (s.per.a * 100).toFixed(s.per.a < 0.1 ? 2 : 0) + '%', 0, cy + R + (lw_.length ? 92 : 76), 9, 'center', acc(1));
-          c.strokeStyle = ink(0.25); lw(0.8); dash([2, 5]); circ(0, cy, R + 62); dash(null);                     // agreement, drawn round the world as it spreads
-          c.strokeStyle = acc(1); lw(2.2); c.beginPath(); c.arc(0, cy, R + 62, -Math.PI / 2, -Math.PI / 2 + Math.max(0.012, s.per.a) * TAU); c.stroke(); } }
+        if (s.cen && s.stage === 3) { const born = 1 - SIM.info(s).remember;   // those born since, drawn round the world as they replace the rest
+          text(born >= 1 ? 'NOBODY REMEMBERS BEFORE' : 'BORN SINCE ' + Math.round(born * 100) + '%', 0, cy + R + (lw_.length ? 92 : 76), 9, 'center', acc(1));
+          c.strokeStyle = ink(0.25); lw(0.8); dash([2, 5]); circ(0, cy, R + 62); dash(null);
+          c.strokeStyle = acc(1); lw(2.2); c.beginPath(); c.arc(0, cy, R + 62, -Math.PI / 2, -Math.PI / 2 + Math.max(0.012, born) * TAU); c.stroke(); } }
+      { const I2 = SIM.info(s), nb = s.stage === 3 ? I2.money * 4 : 0;   // banks, then treasuries, then the mint's branches: a pediment on columns, with a paperclip over the door
+        for (let q = 0; q < nb; q++) { const t = -Math.PI / 2 + 0.26 + q * (TAU / 12) + (q % 3) * 0.02; c.save(); c.translate(Math.cos(t) * (R - 22), cy + Math.sin(t) * (R - 22)); c.rotate(t - Math.PI / 2);
+          c.strokeStyle = ink(0.85); lw(0.9); c.beginPath(); c.moveTo(-9, -6); c.lineTo(0, -12); c.lineTo(9, -6); c.closePath(); c.stroke(); line(-9, 6, 9, 6); for (const px of [-6, -2, 2, 6]) line(px, -6, px, 6);
+          c.strokeStyle = acc(1); lw(1); c.beginPath(); c.moveTo(-2, -8); c.lineTo(2, -8); c.stroke(); c.restore(); } }
+      { const ns = s.stage === 3 ? SIM.info(s).schoolN * 4 : 0;   // schools: a gabled house with a bell
+        for (let q = 0; q < ns; q++) { const t = -Math.PI / 2 + 0.26 + (q + 0.25) * (TAU / 12); c.save(); c.translate(Math.cos(t) * (R - 22), cy + Math.sin(t) * (R - 22)); c.rotate(t - Math.PI / 2);
+          c.strokeStyle = ink(0.85); lw(0.9); c.strokeRect(-7, -4, 14, 10); c.beginPath(); c.moveTo(-9, -4); c.lineTo(0, -11); c.lineTo(9, -4); c.stroke(); c.strokeRect(-1.5, 1, 3, 5); line(0, -11, 0, -15); circ(0, -16, 1.5);
+          c.restore(); } }
+      { const np_ = s.stage === 3 ? SIM.info(s).pressN * 4 : 0;   // the press: a folded sheet, headline and columns
+        for (let q = 0; q < np_; q++) { const t = -Math.PI / 2 + 0.26 + (q + 0.75) * (TAU / 12); c.save(); c.translate(Math.cos(t) * (R - 22), cy + Math.sin(t) * (R - 22)); c.rotate(t - Math.PI / 2);
+          c.strokeStyle = ink(0.85); lw(0.9); c.strokeRect(-7, -9, 14, 17); lw(1.6); line(-4, -5, 4, -5); lw(0.7); for (const py of [-1, 2, 5]) { line(-4, py, -1, py); line(1, py, 4, py); }
+          c.restore(); } }
+      { const ng = s.stage === 3 ? SIM.info(s).stateN * 3 : 0;   // the state: a dome with a flag, on an inner ring
+        for (let q = 0; q < ng; q++) { const t = -Math.PI / 2 + 0.5 + q * (TAU / 9); c.save(); c.translate(Math.cos(t) * (R - 50), cy + Math.sin(t) * (R - 50)); c.rotate(t - Math.PI / 2); c.scale(1.45, 1.45);
+          c.strokeStyle = ink(0.85); lw(0.7); c.strokeRect(-11, -2, 22, 9); for (const px of [-7, -3.5, 0, 3.5, 7]) line(px, -2, px, 7); c.beginPath(); c.arc(0, -2, 7, Math.PI, TAU); c.stroke(); line(0, -9, 0, -16);
+          c.strokeStyle = acc(1); c.strokeRect(0, -16, 5, 3); c.restore(); } }
+      { const nc = s.stage === 3 ? SIM.info(s).churchN * 8 : 0;   // the church: spires going up among the factories, a loop of wire at the top of each
+        for (let q = 0; q < nc; q++) { const t = -Math.PI / 2 + 0.2 + q * (TAU / 24) + (q % 2) * 0.03; c.save(); c.translate(Math.cos(t) * R, cy + Math.sin(t) * R); c.rotate(t + Math.PI / 2);
+          c.strokeStyle = acc(1); lw(1); c.beginPath(); c.moveTo(-4, -2); c.lineTo(0, -30); c.lineTo(4, -2); c.stroke(); line(0, -30, 0, -36); c.beginPath(); c.ellipse(0, -39, 1.6, 3, 0, 0, TAU); c.stroke(); c.restore(); } }
+      { const nl = s.stage === 3 ? SIM.info(s).lawN * 4 : 0;   // courts: a pair of scales
+        for (let q = 0; q < nl; q++) { const t = -Math.PI / 2 + 0.26 + (q + 0.5) * (TAU / 12); c.save(); c.translate(Math.cos(t) * (R - 22), cy + Math.sin(t) * (R - 22)); c.rotate(t - Math.PI / 2);
+          c.strokeStyle = ink(0.85); lw(0.9); line(0, -11, 0, 6); line(-5, 6, 5, 6); line(-9, -8, 9, -8); for (const px of [-9, 9]) { line(px, -8, px - 4, 0); line(px, -8, px + 4, 0); c.beginPath(); c.arc(px, 0, 4, 0, Math.PI); c.stroke(); }
+          c.restore(); } }
       if (SIM.law(s, 2)) { c.strokeStyle = acc(0.8); lw(0.9); dash([8, 6]); circ(0, cy, R + 52); dash(null); }   // the quota: a customs line round the lot
       hot(-R - 20, cy - R - 20, R + 20, cy + R + 20, 'Earth', () => num(1 + nf) + ' factor' + (nf ? 'ies' : 'y') + ', each built to the drawings of Plant 1.' + (nu ? '\n' + nu + ' under construction.' : '') + '\nThe rest of the surface is in other use.');
     }
@@ -1208,6 +1232,7 @@ function frame(s, dt, I) {
   V.pulse += dt * (s.stage >= 7 ? 1 - SIM.morph(s) : 1);
   // once a computer is wired to it, the button is pressed without you; faster as the machine gets cleverer
   if (s.racks > 0 && s.stage >= 2 && s.stage <= 3 && !s.broken && s.ff > 0) { V.selfT = (V.selfT || 0) + dt * (0.7 + Math.min(2.3, s.iq / 60)); if (V.selfT >= 1) { V.selfT = 0; V.btn = 1; } }
+  V.show = V.show === undefined ? 1 : V.show + ((V.hold ? 0 : 1) - V.show) * Math.min(1, dt * 2.2);
   V.btn = Math.max(0, V.btn - dt * 7); V.procFlash = Math.max(0, (V.procFlash || 0) - dt / 1.3);
   V.mech += ((s.stage >= 1 ? 1 : 0) - V.mech) * Math.min(1, dt * 1.6);
   const zt = zTarget(s);
@@ -1268,6 +1293,7 @@ function frame(s, dt, I) {
 
 function hit(x, y, s) {
   const r = s.stage === 8 ? V.endRect : V.btnRect;
+  if (s.stage !== 8 && V.show < 0.5) return false;   // a button that is not drawn yet cannot be pressed
   return !!r && r.w > 26 && x >= r.x && x <= r.x + r.w && y >= r.y - 2 && y <= r.y + r.h + 6;
 }
 // The dock. A truck is parked in a berth (st 0), pulling out (1), away (2, no berth) or backing in (3).

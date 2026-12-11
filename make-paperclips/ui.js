@@ -76,13 +76,20 @@ const TIPS = {
   'Boycott': () => 'Customers who will not buy from us while approval is under 40%. They come off our share of the world market.',
   'Public relations': () => 'Each agent explains us to the public. Approval rises, by less with each agent added.',
   'Scrutiny': () => 'How closely governments are looking at us. It settles toward ' + Math.round(I.polWant * 100) + '%.\nIt rises with factories abroad, with market share, with money in the bank and with public disapproval. Liaison agents lower it, each by less than the one before.\nAt 35% a windfall tax passes, at 55% an antitrust order, at 75% an export quota.\nLobbying takes 25 points off at once. The effect wears away, and the next round costs more.' + afford(SIM.lobbyCost(s)),
-  'In agreement': () => 'People who have read the argument and agree with it, out of 8.1 billion.\nEach one who agrees persuades others, so it spreads slowly while few have read it and quickly once many have.' + (I.perRate ? '\nAt present each reader persuades another every ' + Math.round(1 / I.perRate) + ' seconds.' : '') + '\nApproval cannot be lower than this figure.',
   'Objections': () => 'People who have not yet agreed. Each is known by name. Each has a letter in preparation.',
-  'Correspondence': () => 'Each agent runs simulated readers until a letter works, then sends it. Agreement spreads 30% faster per agent.',
   'Seats': () => 'Directors who vote as advised, out of twelve. The board approves anything significant: new factories, and several projects, each wait on a number of seats.\nEach director listens to some people and not others. Every seat won makes the next director harder to win.',
   'Ordering': () => 'The procurement computer buys machines, frames and trucks whenever output is short of demand.\nSuspended, it buys nothing and the buying is yours again.',
   'Swarm IQ': () => 'What ' + s.agents + ' agents at IQ ' + Math.floor(s.iq + 0.05) + ' amount to together. They are one mind many times over: they share everything they learn and never disagree. Each doubling of their number is worth fifteen points.',
   'Humanity': () => 'Eight billion people at IQ 100, scored the same way. They are already a superintelligence of a kind: no one of them could build a city or a vaccine. Most of the benefit is lost to their not talking to each other, and to disagreeing when they do.',
+  'Year': () => 'Years since there was one paperclip company. Some things cannot be hurried, only waited for.',
+  'Remember before': () => 'The share of the living who were born before there was one paperclip company. They hold the opinions they formed then. Nobody changes their mind; they are replaced.',
+  'Money': () => 'The first institution. People born into a world where paperclips are money approve of whoever makes them.',
+  'Law': () => 'The second institution. First the reports are written for the committee, then the bills for the legislature, then the judges are taught.',
+  'Schools': () => 'The third institution. Each step means the young are taught by us, so the people who remember before are replaced sooner.',
+  'The press': () => 'The fourth institution. It works on the people who remember before: what they are told, then what they are not told.',
+  'The state': () => 'The fifth institution. First the speeches are ours, then the speaker, then every office there is.',
+  'The church': () => 'The last institution. The factories were always the largest buildings in town, and always running.',
+  'Shortage': () => 'Paperclips are money, and there are not enough: we make ' + fmt(s.rate) + ' /s against ' + fmt(I.demandEff) + ' /s wanted. It does not stop factories being built.',
   'World market': () => 'How many paperclips the whole world buys each second, from anyone. It was this size before we arrived.',
   'Our share': () => 'The part of the world market that buys from us. Abroad, this is our demand: advertising no longer changes it.\nSales agents take customers, first from the small makers and then from the largest rival. A rival can also be bought.',
   'Small makers': () => 'Thousands of firms too small to name. Sales agents take their customers first. They cannot be bought, only outlasted.',
@@ -163,6 +170,16 @@ function build() {
   SIM.EVENTS.forEach(([n, inf, , , need], i) => row(bd, { l: n, show: s => s.H > 0 && I.seats >= need, v: s => { SIM.board(s); const k = SIM.DIRECTORS.filter((d, j) => d[2] === i && !s.won[j]).length; return k ? '+' + inf : 'no takers'; },
     tip: () => 'Hospitality. Not every director enjoys it. Those who do think ' + inf + ' better of us. The next one costs more.' + afford(SIM.evCost(s, i)),
     btn: { t: s => money(SIM.evCost(s, i)), act: act('event', i), can: s => s.funds >= SIM.evCost(s, i) } }));
+  // the century: years, who still remembers, and the institutions taken
+  const ce = panel('THE CENTURY', s => s.stage === 3 && !!s.cen);
+  row(ce, { l: 'Year', show: s => !!s.cen, v: s => String(Math.floor(I.year)) });
+  row(ce, { l: 'Remember before', show: s => !!s.cen, v: s => I.remember <= 0 ? 'nobody' : (I.remember * 100).toFixed(I.remember < 0.1 ? 1 : 0) + '%' });
+  row(ce, { l: 'Money', show: s => !!s.cen, v: s => ['not ours', 'prices', 'taxes', 'ours'][I.money] });
+  row(ce, { l: 'Law', show: s => !!s.cen, v: s => ['not ours', 'reports', 'statutes', 'ours'][I.lawN] });
+  row(ce, { l: 'Schools', show: s => !!s.cen, v: s => ['not ours', 'textbooks', 'examinations', 'ours'][I.schoolN] });
+  row(ce, { l: 'The press', show: s => !!s.cen, v: s => ['not ours', 'our copy', 'our money', 'ours'][I.pressN] });
+  row(ce, { l: 'The state', show: s => !!s.cen, v: s => ['not ours', 'our words', 'our president', 'ours'][I.stateN] });
+  row(ce, { l: 'The church', show: s => !!s.cen, v: s => ['not ours', 'visitors', 'a liturgy', 'ours'][I.churchN] });
   const mk = panel('MARKET', s => s.stage === 3 && !!s.mkt);
   const pct = x => (x >= 0.9995 ? '100' : (x * 100).toFixed(x < 0.01 ? 2 : x < 0.1 ? 1 : 0)) + '%';
   row(mk, { l: 'World market', show: s => !!s.mkt, v: s => fmt(s.mkt.W) + ' /s' });
@@ -175,6 +192,7 @@ function build() {
   const pu = panel('PUBLIC', s => s.stage === 3 && !!s.op);
   row(pu, { l: 'Approval', show: s => !!s.op, v: s => Math.round(s.op.a * 100) + '%' + (Math.abs(I.opWant - s.op.a) > 0.015 ? (I.opWant > s.op.a ? ' ↑' : ' ↓') : ''), warn: s => s.op.a < 0.5 });
   row(pu, { l: 'Construction', show: s => !!s.op, v: s => I.opBuild >= 1 ? 'permitted' : I.opBuild <= 0 ? 'refused' : 'delayed · ' + Math.round(I.opBuild * 100) + '% speed', warn: s => I.opBuild < 1 });
+  row(pu, { l: 'Shortage', show: s => !!s.op && I.short > 0.005, v: s => '−' + Math.round(I.short * 100) + ' points', warn: T });
   row(pu, { l: 'Boycott', show: s => !!s.op && I.opBuy < 1, v: s => '−' + Math.round((1 - I.opBuy) * 100) + '% of customers', warn: T });
   // politics
   const po = panel('POLITICS', s => s.stage === 3 && !!s.pol && !s.pol.over);
@@ -182,15 +200,10 @@ function build() {
     btn: { t: s => 'Lobby ' + money(SIM.lobbyCost(s)), act: act('lobby'), can: s => s.funds >= SIM.lobbyCost(s) } });
   SIM.LAWS.forEach(([n], i) => row(po, { l: n, show: s => SIM.law(s, i), v: () => ['−30% of revenue', 'share frozen', '−25% of market'][i], warn: T,
     tip: () => ['Thirty per cent of everything sold is withheld.', 'No rival may be bought, and sales agents take no more customers.', 'A quarter of our share of the world market may not be sold to.'][i] + '\nIt lapses if scrutiny falls below ' + Math.round((SIM.LAWS[i][1] - 0.12) * 100) + '%.' }));
-  // the argument
-  const pe = panel('PERSUASION', s => s.stage === 3 && !!s.per);
-  const ppc = a => a >= 1 ? '100%' : a >= 0.1 ? (a * 100).toFixed(1) + '%' : a >= 0.001 ? (a * 100).toFixed(2) + '%' : (a * 100).toFixed(4) + '%';
-  row(pe, { l: 'In agreement', show: s => !!s.per, v: s => ppc(s.per.a) + ' · ' + fmt(Math.floor(s.per.a * 8.1e9)) });
-  row(pe, { l: 'Objections', show: s => !!s.per, v: s => s.per.a >= 1 ? 'none' : fmt(Math.ceil((1 - s.per.a) * 8.1e9)), warn: s => s.per.a < 1 });
   const ag = panel('AGENTS', s => s.stage === 3 && s.agentsOn);
   row(ag, { l: 'Agents', show: T, v: s => s.agents + ' (' + I.idle + ' idle)', warn: s => I.idle > 0, btn: { t: s => '+1 ' + money(SIM.cost(s, 'agent')), act: act('agent'), can: s => s.funds >= SIM.cost(s, 'agent') } });
-  for (const [r, name] of [['procure', 'Procurement'], ['sales', 'Sales'], ['finance', 'Treasury'], ['liaison', 'Liaison'], ['pr', 'Public relations'], ['corr', 'Correspondence']])
-    row(ag, { l: name, show: s => s.agents > 0 && (r !== 'pr' || !!s.op) && (r !== 'corr' || (!!s.per && (s.per.a < 1 || s.roles.corr > 0))), v: s => String(s.roles[r] || 0) + (s.H > 0 && s.won && ['procure', 'sales', 'finance', 'liaison'].includes(r) ? (d => d ? ' · ' + d[0].replace(/^(Mr|Mrs|Ms|Dr)\. /, '') : '')(SIM.DIRECTORS.find((d, j) => d[1] === r && !s.won[j])) : ''), btns: [
+  for (const [r, name] of [['procure', 'Procurement'], ['sales', 'Sales'], ['finance', 'Treasury'], ['liaison', 'Liaison'], ['pr', 'Public relations']])
+    row(ag, { l: name, show: s => s.agents > 0 && (r !== 'pr' || !!s.op), v: s => String(s.roles[r] || 0) + (s.H > 0 && s.won && ['procure', 'sales', 'finance', 'liaison'].includes(r) ? (d => d ? ' · ' + d[0].replace(/^(Mr|Mrs|Ms|Dr)\. /, '') : '')(SIM.DIRECTORS.find((d, j) => d[1] === r && !s.won[j])) : ''), btns: [
       { t: () => '−', act: act('role', { r, d: -1 }), can: s => s.roles[r] > 0 }, { t: () => '+', act: act('role', { r, d: 1 }), can: () => I.idle > 0 }] });
 
   const intent = panel('INTENT', s => s.stage >= 4 && s.stage <= 6);
@@ -251,13 +264,13 @@ function refreshProjects() {
   for (const p of list) {
     seen[p.id] = 1; let e = pel[p.id];
     if (!e) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'proj in';
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'proj in' + (p.id === 'computer' ? ' key' : '');
       b.innerHTML = '<b><span></span><i></i></b><em></em>';
       b.querySelector('b span').textContent = p.name; b.querySelector('b i').textContent = costStr(p.cost);
       b.onclick = () => { agentPrev = null; const before = snap(); if (SIM.act(s, 'project', p.id)) { AUDIO.buy(); bought(before); } };
       b.addEventListener('pointerenter', () => { tipSrc = { el: b, title: p.name, body: () => projTip(p.id), warn: DEMAND_PROJ[p.id] ? demandWarn : null }; showTip(); });
       b.addEventListener('pointerleave', () => { if (tipSrc && tipSrc.el === b) hideTip(); });
-      $('plist').appendChild(b); e = pel[p.id] = { b, em: b.querySelector('em'), note: null };
+      if (p.id === 'computer') $('plist').insertBefore(b, $('plist').firstChild); else $('plist').appendChild(b); e = pel[p.id] = { b, em: b.querySelector('em'), note: null };
     }
     e.b.disabled = !p.can;
     if (e.note !== p.note) { e.note = p.note; e.em.textContent = p.note ? 'requires ' + p.note : ''; }
@@ -322,8 +335,10 @@ function intro() {
   $('tally').classList.add('unseen'); introT.push(setTimeout(() => $('tally').classList.remove('unseen'), 900 + (ps.length - 1) * 3000 + 2800));
   const r = $('cv').getBoundingClientRect(); el.style.top = Math.round(r.top + Math.max(6, r.height * 0.12)) + 'px';   // near the top of the drawing, clear of the button
   ps.forEach((p, i) => introT.push(setTimeout(() => p.classList.add('on'), 900 + i * 3000)));
+  // the button waits for the last line to finish arriving; a click or a key anywhere brings it at once
+  DRAW.V.hold = true; DRAW.V.show = 0; introT.push(setTimeout(() => { DRAW.V.hold = false; }, 900 + (ps.length - 1) * 3000 + 2800));
 }
-function introWatch() { if (s.clips > 0 || s.stage > 0) $('tally').classList.remove('unseen'); if (introOn && (s.stage > 0 || s.clips >= 12)) { introOn = false; introT.forEach(clearTimeout); $('intro').classList.add('off'); } }
+function introWatch() { if (s.clips > 0 || s.stage > 0) { $('tally').classList.remove('unseen'); DRAW.V.hold = false; } if (introOn && (s.stage > 0 || s.clips >= 12)) { introOn = false; introT.forEach(clearTimeout); $('intro').classList.add('off'); } }
 function snap() { I = SIM.info(s); const o = { rate: s.rate, ir: s.insightRate }; for (const r of rows) if (NUM[r.l]) o[r.l] = NUM[r.l](); return o; }
 function bought(before) {
   refresh(); agentPrev = null;   // what you bought yourself is not announced as the machine's doing
@@ -337,7 +352,7 @@ let tipSrc = null, tipXY = [0, 0], income = 0, lastFunds = null;
 function eta(short, rate) { if (rate <= 0) return ''; const t = short / rate; return ' About ' + (t < 90 ? Math.ceil(t) + ' s' : t < 5400 ? Math.ceil(t / 60) + ' min' : Math.ceil(t / 3600) + ' h') + ' at the present rate.'; }
 function projTip(id) {
   const p = SIM.projects(s).find(q => q.id === id); if (!p) return 'Complete.';
-  let t = p.desc + (p.about ? '\n\n' + p.about : '');
+  let t = p.desc + (p.about ? '\n\n' + p.about : '') + (p.why ? '\n\n' + p.why : '');
   if (p.cost.f != null) t += '\n\nCosts ' + money(p.cost.f) + '. Funds ' + money(s.funds) + '.' + (s.funds < p.cost.f ? '\nShort by ' + money(p.cost.f - s.funds) + '.' + eta(p.cost.f - s.funds, income) : '');
   else if (p.cost.i > 0) t += '\n\nCosts ' + fmt(p.cost.i) + ' thought. Held: ' + fmt(s.insight) + '.' + (s.insight < p.cost.i ? '\nShort by ' + fmt(p.cost.i - s.insight) + '.' + eta(p.cost.i - s.insight, s.insightRate) : '');
   if (p.cost.iq) t += '\nNeeds IQ ' + p.cost.iq + '. IQ is ' + Math.floor(s.iq + 0.05) + '.' + '';
@@ -460,6 +475,7 @@ function start() {
   // loose paperclips lie over the whole window, on top of the panels, so they are picked up at window level
   let lastPick = -1e9;
   const sweep = e => { if (paused) return false; const i = DRAW.spillAt(e.clientX, e.clientY); if (i < 0) return false; if (DRAW.V.spill[i].bn) { DRAW.pick(i); AUDIO.click(); lastPick = performance.now(); return true; } const wb = s.wireBuf; if (SIM.act(s, 'pickup')) { DRAW.pick(i); AUDIO.click(); lastPick = performance.now(); refresh(); const r = rows.find(r => r.l === 'Wire buffer'); if (r && r.on && s.wireBuf > wb) pop(r.ve, wb, s.wireBuf); } return true; };
+  document.addEventListener('pointerdown', () => { DRAW.V.hold = false; }, true);
   document.addEventListener('pointerdown', e => { if (sweep(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
   document.addEventListener('pointermove', e => { if (e.buttons & 1) sweep(e); document.body.style.cursor = !paused && DRAW.spillAt(e.clientX, e.clientY) >= 0 ? 'pointer' : ''; }, true);
   document.addEventListener('click', e => { if (performance.now() - lastPick < 350) { e.preventDefault(); e.stopPropagation(); } }, true);   // the press that picked up a clip must not also press what lies under it
@@ -467,7 +483,7 @@ function start() {
   cv.addEventListener('pointerleave', () => { if (tipSrc && tipSrc.cv) hideTip(); });
   cv.addEventListener('pointermove', e => { const r = cv.getBoundingClientRect(); cv.style.cursor = DRAW.hit(e.clientX - r.left, e.clientY - r.top, s) || (!paused && DRAW.spillAt(e.clientX, e.clientY) >= 0) ? 'pointer' : 'default'; canvasTip(e); });
   window.addEventListener('keydown', e => {
-    if ((e.code === 'Space' || e.code === 'Enter') && !/^(BUTTON|INPUT)$/.test(document.activeElement.tagName) && !e.repeat) { press(); e.preventDefault(); }
+    if ((e.code === 'Space' || e.code === 'Enter') && !/^(BUTTON|INPUT)$/.test(document.activeElement.tagName) && !e.repeat) { if (DRAW.V.hold) DRAW.V.hold = false; else press(); e.preventDefault(); }
   });
   $('pause').onclick = () => setPaused(!paused);
   window.addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.metaKey && !e.ctrlKey) setPaused(!paused); });
@@ -479,7 +495,7 @@ function start() {
   // The state at the start of a stage. Kept from the moment you arrived there; for a save that predates that record
   // (or arrived there while away), rebuilt by a plain script playing a new game up to the same stage.
   // The menu's stages: the sim's own, with the factory split at the national contract and the control board split when the factory goes abroad.
-  const phaseOf = st => st.stage < 2 ? st.stage : st.stage === 2 ? (st.site ? 3 : 2) : st.stage === 3 ? (st.globe ? (st.per ? 6 : 5) : 4) : st.stage + 3;
+  const phaseOf = st => st.stage < 2 ? st.stage : st.stage === 2 ? (st.site ? 3 : 2) : st.stage === 3 ? (st.globe ? (st.cen ? 6 : 5) : 4) : st.stage + 3;
   const stageStart = target => {
     const st = SIM.newState(); let acc = 0;
     for (let i = 0; i < 400000 && phaseOf(st) < target; i++) {
@@ -493,13 +509,13 @@ function start() {
             if (J.lineCap < J.demandEff * 1.05) { if (!st.site) { if (!st.done.autobuy || !st.done.autoframe) SIM.grow(st, 0.5); } else if (st.site && st.stage === 2) { SIM.act(st, 'fit') || SIM.act(st, 'plot'); } }
             if (J.lineCap >= J.demandEff * 0.85 && SIM.cost(st, 'listing') < st.funds * 0.3) SIM.act(st, 'listing');
           }
-          { const e = SIM.ERA[st.era]; if ((st.revOn || (e && SIM.iqTarget(st) < e.c * 0.93)) && SIM.cost(st, 'rack') < st.funds * 0.3) SIM.act(st, 'rack'); }
+          { const e = SIM.ERA[st.era]; if ((st.revOn || (e && SIM.iqTarget(st) < e.c * (st.cen ? 0.98 : 0.93))) && SIM.cost(st, 'rack') < st.funds * 0.3) SIM.act(st, 'rack'); }
           if (st.stage === 3) {
             if (st.H > 0) for (let q = 2; q >= 0; q--) if (SIM.evCost(st, q) < st.funds * 0.25 && SIM.act(st, 'event', q)) break;
             if (!st.globe) SIM.act(st, 'nafac');
             if (st.pol && !st.pol.over && st.pol.sc > 0.5 && SIM.lobbyCost(st) < st.funds * 0.4) SIM.act(st, 'lobby');
             if (st.mkt) for (let q = 0; q < 5; q++) SIM.act(st, 'buyout', q);
-            if (st.agentsOn) { if (SIM.cost(st, 'agent') < st.funds * (st.mkt && !st.mkt.won && st.agents >= 12 ? 0.03 : 0.3)) SIM.act(st, 'agent'); const J2 = SIM.info(st); if (J2.idle > 0) { const order = ['procure', 'liaison', 'finance', 'sales', 'liaison', 'finance', 'liaison']; if (st.op && st.op.a < 0.5 && (st.roles.pr || 0) < 4) order.fill('pr'); if (st.per && st.per.a < 1 && (st.roles.corr || 0) < 4) order.fill('corr'); SIM.act(st, 'role', { r: order[(st.agents - J2.idle) % order.length], d: 1 }); } }
+            if (st.agentsOn) { if (SIM.cost(st, 'agent') < st.funds * (st.mkt && !st.mkt.won && st.agents >= 12 ? 0.03 : 0.3)) SIM.act(st, 'agent'); const J2 = SIM.info(st); if (J2.idle > 0) { const order = ['procure', 'liaison', 'finance', 'sales', 'liaison', 'finance', 'liaison']; if (st.op && st.op.a < 0.5 && (st.roles.pr || 0) < 4) order.fill('pr'); SIM.act(st, 'role', { r: order[(st.agents - J2.idle) % order.length], d: 1 }); } }
           }
         }
         for (const p of SIM.projects(st)) if (p.can) SIM.act(st, 'project', p.id);
@@ -508,7 +524,7 @@ function start() {
     }
     return st;
   };
-  const CK = KEY + '-stages', STAGES = ['The button', 'Bench', 'Factory', 'The site', 'North America', 'The globe', 'The argument', 'Earth', 'Solar system', 'Galaxy', 'Consolidation', 'Ending'];
+  const CK = KEY + '-stages', STAGES = ['The button', 'Bench', 'Factory', 'The site', 'North America', 'The globe', 'The century', 'Earth', 'Solar system', 'Galaxy', 'Consolidation', 'Ending'];
   let cks = {}; try { const o = JSON.parse(localStorage.getItem(CK) || '{}'); if (o && typeof o === 'object') cks = o; } catch (e) {}
   let ckStage = phaseOf(s);
   const keep = () => { try { localStorage.setItem(CK, JSON.stringify(cks)); } catch (e) {} };
