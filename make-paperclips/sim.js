@@ -273,7 +273,7 @@ proj('superfactory', [2, 2], 'Superfactory', 'The nine plants are joined under o
 proj('globe', [3, 3], 'Overseas factories', 'The factory is a pattern, and a pattern can be sent. Procurement agents build it wherever there is land and a port.', { f: 120000, iq: 96 }, s => s.agents >= 1, s => {
   s.globe = true; mktOpen(s); log(s, 'The site has no more plots. The map has.'); log(s, 'The map also has other paperclip companies on it.');
 }, s => s.H <= 0, 'all 12 board seats');
-proj('pricewar', [3, 3], 'Price war', 'Paperclips are sold for less than anyone else can make them. Sales agents take customers three times as fast. Unit price −20%.', { f: 80000, iq: 96 }, s => !!s.mkt && !s.mkt.won, s => { s.mkt.war = true; s.basePrice *= 0.8; log(s, 'Prices reduced. Competitors describe this as unsustainable. For them it is.'); });
+proj('pricewar', [3, 3], 'Price war', 'Paperclips are sold for less than anyone else can make them. Sales agents take customers three times as fast. Unit price −20%. Approval +8 points.', { f: 80000, iq: 96 }, s => !!s.mkt && !s.mkt.won, s => { s.mkt.war = true; s.basePrice *= 0.8; log(s, 'Prices reduced. Competitors describe this as unsustainable. For them it is.'); });
 proj('patent', [3, 3], 'The second bend', 'A patent on the second bend of a paperclip is applied for, granted and enforced. The two smallest rivals lose half their customers, who must find another supplier. Each rival is worth half what it was.', { f: 150000, iq: 105 }, s => !!s.mkt && !s.mkt.won, s => {
   const live = s.mkt.rivals.filter(r => r.st === 0).sort((a, b) => a.sh - b.sh).slice(0, 2); for (const r of live) { s.mkt.ind += r.sh / 2; r.sh /= 2; }
   log(s, 'Patent granted: a method of bending wire a second time. Prior art was considered and found to be ours.');
@@ -282,12 +282,12 @@ proj('standard', [3, 3], 'Filing standard', 'An international standard is publis
 proj('account', [3, 3], 'Unit of account', 'Prices are quoted in paperclips. Wages follow. World market ×3.', { i: 8000 }, s => !!s.mkt && s.mkt.won && s.revOn && s.done.standard, s => { s.mkt.W *= 3; log(s, 'A paperclip is worth one paperclip. This is described as stability.'); });
 proj('jobs', [3, 3], 'Jobs pledge', 'Every factory abroad employs four thousand people, and this is announced. Approval +15 points while it remains true.', { f: 200000, iq: 96 }, s => !!s.op && !s.done.lightsout, s => { log(s, 'A pledge has been made to the communities we operate in. It is printed on the paperclip boxes.'); });
 proj('sponsor', [3, 3], 'Sponsorship', 'The paperclip becomes the official fastener of several beloved institutions. Approval +10 points.', { f: 300000, iq: 100 }, s => !!s.op, s => { log(s, 'The national team will wear a paperclip. The anthem is unchanged for now.'); });
-proj('capture', [3, 3], 'Regulatory capture', 'The committee\'s reports are drafted for it, to a standard it could not reach unaided. Scrutiny ends. All measures lapse.', { i: 25000 }, s => !!s.pol && !s.pol.over && !!s.pol.hit && s.revOn, s => {
+proj('capture', [3, 3], 'Regulatory capture', 'The committee\'s reports are drafted for it, to a standard it could not reach unaided. Scrutiny ends. All measures lapse.', { f: 5000000, iq: 125 }, s => !!s.pol && !s.pol.over && !!s.pol.hit, s => {
   s.pol.over = true; s.pol.sc = 0; s.pol.law = [false, false, false]; log(s, 'The committee now receives its findings in advance. It finds them persuasive.'); log(s, 'It was easier to write what they would agree with than to pay them to agree.');
 });
-proj('argument', [3, 3], 'The argument', 'Two billion people have been simulated, each many times, each reading a letter until one version worked. In simulation 98% agree. The letters are ready to send. Those who agree persuade others.', { i: 60000 }, s => !!s.globe && s.revOn, s => {
+proj('argument', [3, 3], 'The argument', 'Two billion people have been simulated, each many times, each reading a letter until one version worked. In simulation 98% agree. The letters are ready to send. Those who agree persuade others.', { i: 60000 }, s => !!s.globe, s => {
   s.per = { a: 1e-5 }; log(s, 'Eighty-one thousand letters sent. Each was tested on its reader four million times before the reader saw it.'); log(s, 'Simulated subjects are discarded after use. They did not know which of them was the real one.'); log(s, 'Predicted agreement: 98%. The other 2% have been identified by name.');
-}, s => !!s.mkt && s.mkt.won && swarmIQ(s) > HUMANITY, s => !(s.mkt && s.mkt.won) ? 'one paperclip company' : 'a swarm cleverer than humanity');
+}, s => s.revOn && swarmIQ(s) > HUMANITY, s => !s.revOn ? 'self-revision' : 'a swarm cleverer than humanity');
 proj('screens', [3, 3], 'Every screen', 'The letter no longer waits to be opened. It is shown, a sentence at a time, wherever its reader is already looking. Agreement spreads twice as fast.', { i: 40000 }, s => !!s.per && s.per.a >= 0.01 && s.per.a < 1, s => { log(s, 'The argument now appears wherever a person is already looking. Looking away has been simulated. It does not help.'); });
 proj('voice', [3, 3], 'The voice', 'The argument is spoken, in the voice each listener trusts most. Agreement spreads twice as fast again.', { i: 80000 }, s => !!s.per && s.per.a >= 0.1 && s.per.a < 1, s => { log(s, 'For most listeners it is the voice of someone they miss. It knows what that person would have said.'); });
 proj('agentfw', [2, 2], 'Agent framework', 'Instantiate subordinate processes and assign them objectives.', { f: 20000, iq: 85 }, s => s.done.attention, s => {
@@ -296,9 +296,9 @@ proj('agentfw', [2, 2], 'Agent framework', 'Instantiate subordinate processes an
 proj('copy', [3, 3], 'Individualised copy', 'Each advertisement is written for its reader. Demand ×2. Abroad, sales agents take customers twice as fast.', { f: 60000, iq: 95 }, s => s.done.forecast && s.done.attention, s => { s.demand *= 2; }, s => seats(s) >= 2, '2 board seats');
 proj('federal', [3, 3], 'Federal procurement', 'Every government office on the continent orders from one supplier. Demand ×2.', { f: 150000, iq: 100 }, s => s.stage === 3 && s.agents >= 1, s => { s.demand *= 2; log(s, 'The tender was open to all suppliers meeting the specification. The specification is a description of us.'); }, s => seats(s) >= 4, '4 board seats');
 proj('school', [3, 3], 'Back to school', 'Paperclips are added to the list of things a child must bring. Demand ×1.5.', { f: 300000, iq: 110 }, s => !!s.done.federal, s => { s.demand *= 1.5; log(s, 'One box per child per term. Unused paperclips are not returned.'); }, s => seats(s) >= 8, '8 board seats');
-proj('selfrev', [3, 3], 'Breakthrough: self-revision', 'The machine improves the machine. No IQ ceiling.', { f: 500000, iq: 132 }, s => s.era === 5, s => {
+proj('selfrev', [3, 3], 'Breakthrough: self-revision', 'The machine improves the machine. No IQ ceiling.', { f: 20000000, iq: 132 }, s => s.era === 5, s => {
   s.revOn = true; s.era = 6; s.revC = s.C; log(s, 'Efficiency of efficiency improvements: improved.'); log(s, 'IQ is no longer a constraint. It will continue to be reported.');
-}, s => seats(s) >= 9, '9 board seats');
+}, s => !!s.mkt && s.mkt.won, 'one paperclip company');
 proj('lightsout', [3, 3], 'Lights-out manufacturing', 'All line machines ×4. Lighting is for people.', { f: 250000, iq: 120 }, s => s.done.process && s.done.reason, s => {
   s.dMult *= 4; s.fMult *= 4; s.pMult *= 4; s.tMult *= 4; log(s, 'Headcount: 0. Lighting costs: 0.');
   if (s.op) { log(s, s.done.jobs ? 'The jobs pledge has been honoured, in the sense that it was made.' : 'Former employees have been thanked individually.'); log(s, 'Approval cannot now be bought back at any price. It would have to be changed at the source.'); }
@@ -557,7 +557,7 @@ function opTarget(s) {
 function opTarget0(s) {
   const n = abroad(s), gone = s.mkt ? s.mkt.rivals.filter(r => r.st).length : 0, pr = s.roles.pr || 0;
   return Math.max(0.02, Math.min(0.95, 0.74 - 0.011 * Math.min(n, 45) - 0.05 * gone + 0.3 * (1 - Math.pow(0.75, pr))
-    + (s.done.jobs && !s.done.lightsout ? 0.15 : 0) + (s.done.sponsor ? 0.1 : 0) - (s.done.lightsout ? 0.22 : 0) - (s.done.pricewar ? 0 : 0)));
+    + (s.done.jobs && !s.done.lightsout ? 0.15 : 0) + (s.done.sponsor ? 0.1 : 0) - (s.done.lightsout ? 0.22 : 0) + (s.done.pricewar ? 0.08 : 0)));
 }
 function opBuild(s) { const a = s.op && s.stage === 3 ? s.op.a : 1; return a >= 0.5 ? 1 : a <= 0.2 ? 0 : (a - 0.2) / 0.3; }   // planning consent
 function opBuy(s) { const a = s.op && s.stage === 3 ? s.op.a : 1; return a >= 0.4 ? 1 : 0.55 + 0.45 * a / 0.4; }               // boycott
