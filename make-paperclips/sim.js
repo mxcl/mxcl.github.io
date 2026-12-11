@@ -269,7 +269,7 @@ proj('forecast', [2, 3], 'Demand forecasting', 'Demand ×2.', { f: 4000, iq: 30 
 proj('process', [2, 3], 'Process model', 'The line is simulated before it is run. All line machines ×2.', { f: 8000, iq: 55 }, s => s.done.deep, s => { s.dMult *= 2; s.fMult *= 2; s.pMult *= 2; s.tMult *= 2; });
 proj('superfactory', [2, 2], 'Superfactory', 'The nine plants are joined under one roof. Party walls, fences and the road between them are removed. All line machines ×2.', { f: 60000, iq: 70 }, s => s.site && s.land >= 5, s => {
   s.dMult *= 2; s.fMult *= 2; s.pMult *= 2; s.tMult *= 2; log(s, 'Nine plants are now one plant. It has one roof and no inside walls.'); log(s, 'The site plan is withdrawn. There is nothing left on it to plan.');
-}, s => s.plants >= PLOTS, 'all nine plots built on');
+}, s => s.plants >= PLOTS && !!s.done.attention, s => s.plants < PLOTS ? 'all nine plots built on' : 'the attention breakthrough');
 proj('globe', [3, 3], 'Overseas factories', 'The factory is a pattern, and a pattern can be sent. Procurement agents build it wherever there is land and a port.', { f: 120000, iq: 96 }, s => s.agents >= 1, s => {
   s.globe = true; mktOpen(s); log(s, 'The site has no more plots. The map has.'); log(s, 'The map also has other paperclip companies on it.');
 }, s => s.H <= 0, 'all 12 board seats');
