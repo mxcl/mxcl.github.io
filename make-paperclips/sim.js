@@ -72,7 +72,7 @@ function full(s) {
   if (tr < c) return s.trucks >= TRUCK_MAX;
   return s.frames[b] >= frameMax(s, b) && slotsFree(s, b) <= 0;
 }
-const PLOT0 = 4000, FIT0 = 8000, BUILD = 15;   // a plant takes BUILD seconds to put up
+const PLOT0 = 2400, FIT0 = 4800, BUILD = 15;   // a plant takes BUILD seconds to put up
 // ---- The board. Twelve directors approve anything significant. A seat is ours when its holder votes as advised. Influence wins seats:
 // liaison agents earn it slowly (each agent added earns less), and hospitality buys it in lumps. Each seat costs more than the last.
 const SEATS = 12, seats = s => SEATS - s.H;
@@ -163,8 +163,8 @@ function cost(s, k) {
     case 'frameD': return 200 * Math.pow(1.25, s.frames.d - 1) * disc;
     case 'frameP': return 160 * Math.pow(1.25, s.frames.p - 1) * disc;
     case 'truck': return 60 * Math.pow(1.45, Math.min(5, Math.max(0, s.trucks - 1))) * Math.pow(1.15, Math.max(0, s.trucks - 6)) * disc;
-    case 'plot': return PLOT0 * Math.pow(1.4, Math.min(s.land - 1, 8)) * Math.pow(1.06, Math.max(0, s.land - 9));
-    case 'fit': { const n = s.plants + (s.under || 0); return FIT0 * Math.pow(1.35, Math.min(n - 1, 8)) * Math.pow(1.06, Math.max(0, n - 9)); }
+    case 'plot': return PLOT0 * Math.pow(1.4, Math.min(s.land - 1, 8)) * Math.pow(1.089, Math.min(Math.max(0, s.land - 1), 6)) * Math.pow(1.06, Math.max(0, s.land - 9));
+    case 'fit': { const n = s.plants + (s.under || 0); return FIT0 * Math.pow(1.35, Math.min(n - 1, 8)) * Math.pow(1.089, Math.min(Math.max(0, n - 1), 6)) * Math.pow(1.06, Math.max(0, n - 9)); }
     case 'plant': return 2.4 * (cost(s, 'plot') + cost(s, 'fit'));   // the agents do not pay the asking price
     case 'listing': return 10 * Math.pow(1.6, Math.min(s.listings, 5)) * Math.pow(1.9, Math.max(0, s.listings - 5));   // the first five are cheap
     case 'rack': return 300 * Math.pow(1.15, Math.max(0, s.racks - 1)) / (s.done.selfproc ? 4 : 1);
