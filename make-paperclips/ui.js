@@ -24,7 +24,8 @@ function big(n) {
   return [(n / Math.pow(10, e)).toFixed(3), '× 10' + sup(e)];
 }
 const money = n => (n < 0 ? '−$' : '$') + (Math.abs(n) < 1e4 ? Math.abs(n).toFixed(2) : fmt(Math.abs(n)));
-function clockStr(t) {
+function clockStr(t, era) {   // era: counting from the year there was one paperclip company
+  if (era) { const y = t / SIM.YEAR; if (y < 1e4) return 'YEAR ' + Math.floor(y + 1e-6).toLocaleString('en-US'); }
   const y = t / SIM.YEAR, p = n => String(n).padStart(2, '0');
   if (y < 1) { const tt = t + 9 * 3600, d = Math.floor(tt / 86400) + 1; return d < 30 ? 'DAY ' + d + ' · ' + p(Math.floor(tt / 3600) % 24) + ':' + p(Math.floor(tt / 60) % 60) : 'DAY ' + d; }
   if (y < 1e4) return 'YEAR ' + Math.floor(y + 1).toLocaleString('en-US');
@@ -81,7 +82,6 @@ const TIPS = {
   'Ordering': () => 'The procurement computer buys machines, frames and trucks whenever output is short of demand.\nSuspended, it buys nothing and the buying is yours again.',
   'Swarm IQ': () => 'What ' + s.agents + ' agents at IQ ' + Math.floor(s.iq + 0.05) + ' amount to together. They are one mind many times over: they share everything they learn and never disagree. Each doubling of their number is worth fifteen points.',
   'Humanity': () => 'Eight billion people at IQ 100, scored the same way. They are already a superintelligence of a kind: no one of them could build a city or a vaccine. Most of the benefit is lost to their not talking to each other, and to disagreeing when they do.',
-  'Year': () => 'Years since there was one paperclip company. Some things cannot be hurried, only waited for.',
   'Remember before': () => 'The share of the living who were born before there was one paperclip company. They hold the opinions they formed then. Nobody changes their mind; they are replaced.',
   'Money': () => 'The first institution. People born into a world where paperclips are money approve of whoever makes them.',
   'Law': () => 'The second institution. First the reports are written for the committee, then the bills for the legislature, then the judges are taught.',
@@ -108,7 +108,7 @@ const TIPS = {
   'Listings': () => 'An entry in a stationery catalogue. Each listing raises demand by half, so more paperclips sell at full price.\nWorth buying when the unit price has started to fall. Each costs more than the last.\nCatalogues carry ' + SIM.listCap(s) + ' listings from a supplier of your standing; each demand upgrade opens two more.' + (s.listings >= SIM.listCap(s) ? '\nLimit reached.' + (SIM.listNext(s) ? ' ' + SIM.listNext(s) + ' would raise it.' : '') : afford(SIM.cost(s, 'listing'))),
   'Racks': () => (s.revOn ? 'Compute. Each rack produces thought in proportion to IQ.' : 'Compute. Each rack raises IQ toward the present ceiling, by less than the one before. At the ceiling only a breakthrough helps.') + (s.stage === 2 ? '\nEach plant has an office that holds eight. Room for ' + I.rackCap + '.' : '\nThe review board caps how many may be installed; the cap rises as sign-offs are delegated.') + afford(SIM.cost(s, 'rack')),
   'IQ': () => s.revOn || s.stage > 3 ? 'How well the system thinks. It revises itself now, so this rises without limit, though the scale was made for people and each point is harder won than the last. It is reported for interest; nothing requires it any longer.' : 'How well the system thinks. 100 is an average person. More racks raise it toward the ceiling of ' + I.iqCap + '; a breakthrough raises the ceiling. The next one is listed under Projects with the IQ it needs.\nSome projects need a minimum IQ as well as funds.' + (I.iqCap - s.iq < 1.5 ? '\nAt the ceiling. More racks will not help.' : ''),
-  'Agents': () => 'Subordinate processes. Each costs funds, and does nothing until assigned a role below.' + afford(SIM.cost(s, 'agent')),
+  'Swarms': () => 'Swarms of subordinate processes. Each swarm costs funds, and does nothing until assigned a role below.' + afford(SIM.cost(s, 'agent')),
   'Procurement': () => 'Each agent can run eight factories abroad, once the factory has gone abroad, and the agents build them whenever output is short of demand. They also buy racks while racks still help. Buys a listing only when output has nearly caught up with demand.',
   'Sales': () => 'Each agent raises demand, by more as IQ grows.' + (s.mkt && !s.mkt.won ? '\nAbroad, each takes customers for us instead: from the small makers first, then from the largest rival.' : ''),
   'Treasury': () => 'Each agent earns funds in the markets, in proportion to IQ.',
@@ -172,7 +172,6 @@ function build() {
     btn: { t: s => money(SIM.evCost(s, i)), act: act('event', i), can: s => s.funds >= SIM.evCost(s, i) } }));
   // the century: years, who still remembers, and the institutions taken
   const ce = panel('THE CENTURY', s => s.stage === 3 && !!s.cen);
-  row(ce, { l: 'Year', show: s => !!s.cen, v: s => String(Math.floor(I.year)) });
   row(ce, { l: 'Remember before', show: s => !!s.cen, v: s => I.remember <= 0 ? 'nobody' : (I.remember * 100).toFixed(I.remember < 0.1 ? 1 : 0) + '%' });
   row(ce, { l: 'Money', show: s => !!s.cen, v: s => ['not ours', 'prices', 'taxes', 'ours'][I.money] });
   row(ce, { l: 'Law', show: s => !!s.cen, v: s => ['not ours', 'reports', 'statutes', 'ours'][I.lawN] });
@@ -200,8 +199,8 @@ function build() {
     btn: { t: s => 'Lobby ' + money(SIM.lobbyCost(s)), act: act('lobby'), can: s => s.funds >= SIM.lobbyCost(s) } });
   SIM.LAWS.forEach(([n], i) => row(po, { l: n, show: s => SIM.law(s, i), v: () => ['−30% of revenue', 'share frozen', '−25% of market'][i], warn: T,
     tip: () => ['Thirty per cent of everything sold is withheld.', 'No rival may be bought, and sales agents take no more customers.', 'A quarter of our share of the world market may not be sold to.'][i] + '\nIt lapses if scrutiny falls below ' + Math.round((SIM.LAWS[i][1] - 0.12) * 100) + '%.' }));
-  const ag = panel('AGENTS', s => s.stage === 3 && s.agentsOn);
-  row(ag, { l: 'Agents', show: T, v: s => s.agents + ' (' + I.idle + ' idle)', warn: s => I.idle > 0, btn: { t: s => '+1 ' + money(SIM.cost(s, 'agent')), act: act('agent'), can: s => s.funds >= SIM.cost(s, 'agent') } });
+  const ag = panel('AGENT SWARMS', s => s.stage === 3 && s.agentsOn);
+  row(ag, { l: 'Swarms', show: T, v: s => s.agents + ' (' + I.idle + ' idle)', warn: s => I.idle > 0, btn: { t: s => '+1 ' + money(SIM.cost(s, 'agent')), act: act('agent'), can: s => s.funds >= SIM.cost(s, 'agent') } });
   for (const [r, name] of [['procure', 'Procurement'], ['sales', 'Sales'], ['finance', 'Treasury'], ['liaison', 'Liaison'], ['pr', 'Public relations']])
     row(ag, { l: name, show: s => s.agents > 0 && (r !== 'pr' || !!s.op), v: s => String(s.roles[r] || 0) + (s.H > 0 && s.won && ['procure', 'sales', 'finance', 'liaison'].includes(r) ? (d => d ? ' · ' + d[0].replace(/^(Mr|Mrs|Ms|Dr)\. /, '') : '')(SIM.DIRECTORS.find((d, j) => d[1] === r && !s.won[j])) : ''), btns: [
       { t: () => '−', act: act('role', { r, d: -1 }), can: s => s.roles[r] > 0 }, { t: () => '+', act: act('role', { r, d: 1 }), can: () => I.idle > 0 }] });
@@ -268,7 +267,7 @@ function refreshProjects() {
       b.innerHTML = '<b><span></span><i></i></b><em></em>';
       b.querySelector('b span').textContent = p.name; b.querySelector('b i').textContent = costStr(p.cost);
       b.onclick = () => { agentPrev = null; const before = snap(); if (SIM.act(s, 'project', p.id)) { AUDIO.buy(); bought(before); } };
-      b.addEventListener('pointerenter', () => { tipSrc = { el: b, title: p.name, body: () => projTip(p.id), warn: DEMAND_PROJ[p.id] ? demandWarn : null }; showTip(); });
+      b.addEventListener('pointerenter', () => { tipSrc = { el: b, title: p.name, body: () => projTip(p.id), rows: () => projRows(p.id), warn: DEMAND_PROJ[p.id] ? demandWarn : null }; showTip(); });
       b.addEventListener('pointerleave', () => { if (tipSrc && tipSrc.el === b) hideTip(); });
       if (p.id === 'computer') $('plist').insertBefore(b, $('plist').firstChild); else $('plist').appendChild(b); e = pel[p.id] = { b, em: b.querySelector('em'), note: null };
     }
@@ -291,7 +290,7 @@ function refreshLog() {
 const NUM = {
   'Wire': () => s.wire, 'Wire buffer': () => s.wireBuf, 'Unit price': () => s.price, 'Demand': () => I.demandEff, 'Wire formers': () => s.formers, 'Drawing machines': () => s.drawers,
   'Packing stations': () => s.packers, 'Trucks': () => s.trucks, 'Listings': () => s.listings, 'Forming frames': () => s.frames.f, 'Racks': () => s.racks, 'Plots': () => s.land, 'Plants': () => s.plants, 'Factories': () => 1 + s.plants - SIM.PLOTS, 'IQ': () => s.iq,
-  'Agents': () => s.agents, 'Procurement': () => s.roles.procure, 'Sales': () => s.roles.sales, 'Public relations': () => s.roles.pr || 0, 'Correspondence': () => s.roles.corr || 0, 'Our share': () => s.mkt ? s.mkt.share : 0, 'World market': () => s.mkt ? s.mkt.W : 0, 'Treasury': () => s.roles.finance, 'Liaison': () => s.roles.liaison,
+  'Swarms': () => s.agents, 'Procurement': () => s.roles.procure, 'Sales': () => s.roles.sales, 'Public relations': () => s.roles.pr || 0, 'Correspondence': () => s.roles.corr || 0, 'Our share': () => s.mkt ? s.mkt.share : 0, 'World market': () => s.mkt ? s.mkt.W : 0, 'Treasury': () => s.roles.finance, 'Liaison': () => s.roles.liaison,
   'Energy': () => s.ecap
 };
 function deltaStr(a, b) {
@@ -353,12 +352,18 @@ function eta(short, rate) { if (rate <= 0) return ''; const t = short / rate; re
 function projTip(id) {
   const p = SIM.projects(s).find(q => q.id === id); if (!p) return 'Complete.';
   let t = p.desc + (p.about ? '\n\n' + p.about : '') + (p.why ? '\n\n' + p.why : '');
-  if (p.cost.f != null) t += '\n\nCosts ' + money(p.cost.f) + '. Funds ' + money(s.funds) + '.' + (s.funds < p.cost.f ? '\nShort by ' + money(p.cost.f - s.funds) + '.' + eta(p.cost.f - s.funds, income) : '');
-  else if (p.cost.i > 0) t += '\n\nCosts ' + fmt(p.cost.i) + ' thought. Held: ' + fmt(s.insight) + '.' + (s.insight < p.cost.i ? '\nShort by ' + fmt(p.cost.i - s.insight) + '.' + eta(p.cost.i - s.insight, s.insightRate) : '');
-  if (p.cost.iq) t += '\nNeeds IQ ' + p.cost.iq + '. IQ is ' + Math.floor(s.iq + 0.05) + '.' + '';
-  if (p.note) t += '\nRequires ' + p.note + '.';
-  t += p.can ? '\nAvailable now.' : '';
-  return t + '\nCannot be undone.';
+  return t;
+}
+// The figures under a project's description, as rows: [label, value, short?]
+function projRows(id) {
+  const p = SIM.projects(s).find(q => q.id === id); if (!p) return [];
+  const R = [], wait = (short, rate) => { const e = eta(short, rate); if (e) R.push(['Wait', e.replace(/^ About | at the present rate\.$/g, '')]); };
+  if (p.cost.f != null) { R.push(['Cost', money(p.cost.f)], ['Funds', money(s.funds)]); if (s.funds < p.cost.f) { R.push(['Short by', money(p.cost.f - s.funds), 1]); wait(p.cost.f - s.funds, income); } }
+  else if (p.cost.i > 0) { R.push(['Cost', fmt(p.cost.i) + ' thought'], ['Held', fmt(s.insight)]); if (s.insight < p.cost.i) { R.push(['Short by', fmt(p.cost.i - s.insight), 1]); wait(p.cost.i - s.insight, s.insightRate); } }
+  if (p.cost.iq) { const iq = Math.floor(s.iq + 0.05); R.push(['IQ needed', p.cost.iq + ' · is ' + iq, iq < p.cost.iq ? 1 : 0]); }
+  if (p.note) R.push(['Requires', p.note, 1]);
+  R.push(['Status', p.can ? 'available' : 'not yet', p.can ? 0 : 1], ['Undo', 'none']);
+  return R;
 }
 // Buying demand is wasted while output is well short of the demand already there.
 const DEMAND_PROJ = { regional: 1, national: 1, export: 1, forecast: 1, copy: 1, synth: 1 };
@@ -369,7 +374,10 @@ function demandWarn() {
 }
 function showTip() {
   const el = $('tip'); if (!tipSrc) return hideTip();
-  setText(el.firstChild, tipSrc.title); setText(el.children[1], typeof tipSrc.body === 'function' ? tipSrc.body() : tipSrc.body); setText(el.children[2], tipSrc.warn ? tipSrc.warn() : '');
+  setText(el.firstChild, tipSrc.title); setText(el.children[1], typeof tipSrc.body === 'function' ? tipSrc.body() : tipSrc.body); setText(el.querySelector('em'), tipSrc.warn ? tipSrc.warn() : '');
+  let tt = el.querySelector('.tt'); if (!tt) { tt = document.createElement('div'); tt.className = 'tt'; el.insertBefore(tt, el.querySelector('em')); }
+  const R = tipSrc.rows ? tipSrc.rows() : [], key = JSON.stringify(R);
+  if (tt.dataset.k !== key) { tt.dataset.k = key; tt.textContent = ''; for (const [l, v, bad] of R) { const d = document.createElement('div'); if (bad) d.className = 'bad'; const a = document.createElement('span'), b = document.createElement('span'); a.textContent = l; b.textContent = v; d.append(a, b); tt.appendChild(d); } }
   el.style.display = 'block';
   let x, y; const w = el.offsetWidth, h = el.offsetHeight;
   if (tipSrc.el) { const r = tipSrc.el.getBoundingClientRect(); x = tipSrc.side ? r.right + 12 : r.left - w - 10; y = r.top; if (tipSrc.side && x + w > window.innerWidth - 6) { x = r.left; y = r.bottom + 6; } if (x < 6) { x = r.left; y = r.bottom + 6; } }
@@ -409,7 +417,7 @@ function refresh() {
   }
   if (s.stage >= 4 && s.stage <= 6) tern();
   refreshProjects(); refreshLog(); agentWatch(); introWatch();
-  setText($('clock'), s.clicks > 0 || s.clips > 0 ? clockStr(s.clock) : '');
+  setText($('clock'), s.clicks > 0 || s.clips > 0 ? (s.cen ? clockStr(s.clock - (s.cen.c0 || 0), true) : clockStr(s.clock)) : '');
   const z = DRAW.V.z; setText($('scale'), s.clips > 0 ? 'SCALE ' + SCALES[z < -0.3 || (s.stage === 8 && s.endT > 4) ? 0 : Math.min(7, Math.round(z) + 1)] : '');
   document.body.classList.toggle('end', s.stage === 8);
 }

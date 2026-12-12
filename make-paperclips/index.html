@@ -75,6 +75,13 @@ body.paused #pause{background:var(--acc);border-color:var(--acc);color:var(--bg)
 #tip{position:fixed;z-index:9;pointer-events:none;max-width:250px;padding:8px 10px;background:var(--bg);border:1px solid var(--ink);box-shadow:3px 3px 0 var(--line);font-size:11px;line-height:1.45;white-space:pre-line;display:none}
 #tip em{display:block;font-style:normal;color:var(--acc);font-weight:600;margin-top:8px;padding-top:7px;border-top:1px solid var(--acc)}
 #tip em:empty{display:none}
+#tip .tt{margin-top:9px;border-top:1px solid var(--ink);white-space:normal;font-size:10.5px}
+#tip .tt:empty{display:none}
+#tip .tt div{display:flex;justify-content:space-between;gap:14px;padding:2px 0;border-bottom:1px dotted var(--line)}
+#tip .tt div:last-child{border-bottom:0}
+#tip .tt span:first-child{opacity:.6;text-transform:uppercase;letter-spacing:.06em;font-size:9.5px;white-space:nowrap;padding-top:1px}
+#tip .tt span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#tip .tt .bad span:last-child{color:var(--acc)}
 #tip b{display:block;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
 #left{position:fixed;left:0;top:112px;bottom:34px;width:300px;padding:0 14px 20px 22px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 #right{position:fixed;right:0;top:0;bottom:34px;width:316px;padding:18px 22px 8px 14px;display:flex;flex-direction:column;pointer-events:none}
