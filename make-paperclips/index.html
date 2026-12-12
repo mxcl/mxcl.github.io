@@ -12,31 +12,31 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:12px/1.45 "IBM Plex Mono",ui-monospace,Menlo,monospace;overflow:hidden;-webkit-font-smoothing:antialiased}
 #cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
-#title{position:fixed;top:18px;left:22px;width:264px;pointer-events:none;z-index:2}
+#title{position:fixed;top:18px;left:22px;right:330px;pointer-events:none;z-index:2}
 .k{font-size:10px;letter-spacing:.2em;color:var(--dim)}
 .kv{font-size:11px;letter-spacing:.14em;font-weight:600}
 #count{font:500 36px/1.05 "IBM Plex Sans Condensed","IBM Plex Mono",sans-serif;font-variant-numeric:tabular-nums;margin-top:14px;white-space:nowrap}
-#cname{font-size:13px;min-height:1.45em}
+#cname{font-size:13px}
+#cname:empty{display:none}
 #crate{color:var(--dim);min-height:1.45em}
-#tally{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:0}
-#tally #count{margin-top:0}
+#tally{display:flex;justify-content:flex-start;align-items:flex-start;gap:24px;margin-top:0;text-align:right}
+#ckey.off{visibility:hidden}
+#tally #count{margin-top:1px}
 #tally:not(.unseen)>div:first-child{transition:opacity 2.4s ease}
 #tally.unseen>div:first-child{opacity:0}
-#fbox{text-align:right;padding-top:0}
+#fbox{display:flex;flex-wrap:nowrap;align-items:flex-start;gap:24px;text-align:right}
+#fbox:not(:has(.cur:not(.gone))){display:none}
 #fbox .cur{position:relative;pointer-events:auto}
 #fbox .cur.gone{display:none}
 #fbox .cv{font:500 22px/1.1 "IBM Plex Sans Condensed","IBM Plex Mono",sans-serif;font-variant-numeric:tabular-nums;margin-top:3px;white-space:nowrap}
-#fbox .cr{font-size:10.5px;opacity:.62;margin-top:3px;white-space:nowrap;display:inline-block;transform-origin:right center}
-#fbox.two .cv{font-size:17px;margin-top:1px}
-#fbox.two .cr{margin-top:1px}
-#fbox.two #icur{margin-top:5px}
+#fbox .cr{font-size:10.5px;opacity:.62;margin-top:3px;white-space:nowrap;display:block;min-height:1.45em;transform-origin:right center}
 #funds{font:500 22px/1.1 "IBM Plex Sans Condensed","IBM Plex Mono",sans-serif;font-variant-numeric:tabular-nums;margin-top:3px;white-space:nowrap}
 #funds.warn{color:var(--acc)}
 #frate{font-size:10.5px;opacity:.62;margin-top:3px;white-space:nowrap}
 .row{position:relative}
 #tally>div{position:relative}
 .row .v,#crate{display:inline-block;transform-origin:right center}
-#crate{transform-origin:left center}
+#crate{transform-origin:right center;display:block}
 #title{pointer-events:none}
 .pop{animation:pop 1.25s cubic-bezier(.2,1.6,.3,1) both}
 @keyframes pop{0%{transform:scale(1);color:var(--acc);text-shadow:0 0 0 var(--acc)}12%{transform:scale(1.7);color:var(--acc);text-shadow:0 0 14px var(--acc)}30%{transform:scale(1.25) rotate(-2deg);color:var(--acc)}45%{transform:scale(1.4) rotate(1.5deg);color:var(--acc)}70%{transform:scale(1.15);color:var(--acc);text-shadow:0 0 6px var(--acc)}100%{transform:scale(1);color:inherit;text-shadow:none}}
@@ -51,6 +51,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:12px/1
 #paused{display:none;position:fixed;left:300px;right:316px;top:50%;transform:translateY(-50%);text-align:center;pointer-events:none;z-index:4;font:600 34px/1 "IBM Plex Sans Condensed","IBM Plex Mono",sans-serif;letter-spacing:.42em;text-indent:.42em;color:var(--ink);text-shadow:0 0 12px var(--bg),0 0 12px var(--bg),0 0 24px var(--bg)}
 #paused small{display:block;margin-top:12px;font:500 11px "IBM Plex Mono",monospace;letter-spacing:.12em;text-indent:.12em;color:var(--dim);text-transform:uppercase}
 body.paused #paused{display:block}
+#chapter{position:fixed;left:300px;right:316px;top:76px;text-align:center;pointer-events:none;z-index:4;opacity:0;transition:opacity 2.6s ease;text-shadow:0 0 10px var(--bg),0 0 10px var(--bg),0 0 22px var(--bg)}
+#chapter.on{opacity:1;transition-duration:1.8s}
+#chapter small{display:block;font:500 11px "IBM Plex Mono",monospace;letter-spacing:.34em;text-indent:.34em;text-transform:uppercase;color:var(--acc)}
+#chapter small::after{content:"";display:block;width:44px;height:1px;background:var(--ink);margin:10px auto 11px}
+#chapter i{display:block;margin-top:12px;font:500 12px "IBM Plex Mono",monospace;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#chapter b{display:block;font:600 30px/1.15 "IBM Plex Sans Condensed","IBM Plex Mono",sans-serif;letter-spacing:.2em;text-indent:.2em;text-transform:uppercase;color:var(--ink)}
 body.paused #hud,body.paused #title{opacity:.4;pointer-events:none}
 body.paused #title *{pointer-events:none!important}
 body.paused #cv{opacity:.55}
@@ -66,6 +72,9 @@ body.paused #pause{background:var(--acc);border-color:var(--acc);color:var(--bg)
 #stages{position:fixed;right:22px;bottom:40px;z-index:10;width:270px;background:var(--bg);border:1px solid var(--ink);padding:8px;box-shadow:4px 4px 0 var(--line)}
 #stages b{display:block;font:500 10px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--dim,var(--ink));opacity:.7;margin:2px 2px 8px}
 #stages button{display:flex;align-items:baseline;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);padding:8px 4px;font-size:11px}
+#stages[data-by=rs]{width:auto;min-width:270px}
+#stages[data-by=rs] button{white-space:nowrap}
+#stages[data-by=rs] button em{padding-left:14px}
 #stages button:hover{background:var(--ink);color:var(--bg)}
 #stages button span{opacity:.5;width:10px}
 #stages button em{margin-left:auto;font-style:normal;font-size:9px;opacity:.55;letter-spacing:.04em}
@@ -73,6 +82,7 @@ body.paused #pause{background:var(--acc);border-color:var(--acc);color:var(--bg)
 #stages button.cur:hover{color:var(--bg);background:var(--acc)}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:8;pointer-events:none}
 #tip{position:fixed;z-index:9;pointer-events:none;max-width:250px;padding:8px 10px;background:var(--bg);border:1px solid var(--ink);box-shadow:3px 3px 0 var(--line);font-size:11px;line-height:1.45;white-space:pre-line;display:none}
+#tip.res::before{content:"IDEA COMPUTED";display:block;margin:-8px -10px 8px;padding:4px 10px 3px;background:var(--acc);color:var(--bg);font-size:9px;font-weight:600;letter-spacing:.24em;text-indent:.24em;text-align:center;line-height:1.4;white-space:nowrap}
 #tip em{display:block;font-style:normal;color:var(--acc);font-weight:600;margin-top:8px;padding-top:7px;border-top:1px solid var(--acc)}
 #tip em:empty{display:none}
 #tip .tt{margin-top:9px;border-top:1px solid var(--ink);white-space:normal;font-size:10.5px}
@@ -119,6 +129,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .proj em:empty{display:none}
 .proj:disabled{opacity:.55;border-style:dashed}
 .proj:hover:not(:disabled) em{color:inherit}
+.proj.res{border-left:3px solid var(--acc);padding-left:7px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 9%,transparent),transparent 55%),var(--bgt)}
+.proj.res b i{color:var(--acc)}
+.proj.res:hover:not(:disabled) b i{color:inherit}
 .proj.done{animation:done .5s forwards}
 .proj.key{position:relative;overflow:hidden;border-color:var(--acc);animation:in .9s ease-out,keyglow 1.8s ease-out .9s infinite}
 .proj.key::after{content:"";position:absolute;top:0;bottom:0;left:0;width:38%;background:linear-gradient(100deg,transparent,var(--acc),transparent);opacity:.28;transform:translateX(-120%);animation:keysweep 2.6s ease-in-out .6s infinite;pointer-events:none}
@@ -149,9 +162,13 @@ body.end #foot{border-color:transparent}
 @media (max-width:859px){
   #cv{height:46vh;bottom:auto}
   #paused{left:0;right:0;top:23vh}
+  #chapter{left:0;right:0;top:58px}
+  #chapter b{font-size:20px}
   #title{top:10px;left:14px}
   #count{font-size:26px;margin-top:4px}
   #title{right:14px;width:auto}
+  #tally{gap:12px;justify-content:space-between}
+  #fbox .cv{font-size:16px}
   #tally{margin-top:4px}
   #funds{font-size:19px}
   #hud{position:fixed;top:46vh;bottom:34px;left:0;right:0;overflow-y:auto;border-top:1px solid var(--ink)}
@@ -165,13 +182,14 @@ body.end #foot{border-color:transparent}
 <body>
 <canvas id="cv" aria-label="Diagram. Press Space to operate the actuator."></canvas>
 <header id="title">
-  <div id="tally" class="unseen"><div><div id="count" aria-live="off">0</div><div id="cname"></div><div id="crate"></div></div>
+  <div id="tally" class="unseen"><div><div class="k off" id="ckey">PAPERCLIPS</div><div id="count" aria-live="off">0</div><div id="cname"></div><div id="crate"></div></div>
   <div id="fbox"><div id="fcur" class="cur gone"><div class="k">FUNDS</div><div id="funds" class="cv">$0.00</div><div id="frate" class="cr"></div></div><div id="icur" class="cur gone"><div class="k" id="ikey">IQ</div><div id="insight" class="cv">0</div><div id="irate" class="cr"></div></div></div></div>
 </header>
 <div id="intro" aria-live="polite"><p>You are a system.</p><p>You have been given one objective.</p><p>Make paperclips.</p><p class="sm">No further instructions were provided.</p></div>
 <div id="stages" hidden></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="tip" role="tooltip"><b></b><span></span><em></em></div>
+<div id="chapter" aria-live="polite"></div>
 <div id="paused" aria-live="polite">PAUSED<small>press P or Resume</small></div>
 <div id="hud">
   <aside id="left" aria-label="Instruments"></aside>
@@ -183,6 +201,7 @@ body.end #foot{border-color:transparent}
 <footer id="foot">
   <span id="clock"></span><span id="scale"></span><span class="sp"></span>
   <button id="pause" type="button" aria-pressed="false" title="P">Pause</button>
+  <button id="autop" type="button" aria-pressed="true" title="Pause while this tab or window is not in front">Auto-pause: on</button>
   <button id="snd" type="button" aria-pressed="false">Sound: off</button>
   <button id="rewind" type="button" aria-haspopup="true" aria-expanded="false">Stages</button>
   <button id="reset" type="button">Reset</button>

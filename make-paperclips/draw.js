@@ -527,7 +527,7 @@ function sMind(s) {
   const terms = [['PROCUREMENT', 'procure', [[-160, 150], [-300, 150]], 'right', -310, 150, 'Each agent finds room for eight more plants beyond the site. They build when output is short of demand, and buy racks while racks still help.'],
     ['SALES', 'sales', [[160, 150], [300, 150]], 'left', 310, 150, 'Each agent raises demand. The effect grows with IQ.'],
     ['TREASURY', 'finance', [[-60, 283], [-60, 350]], 'center', -60, 366, 'Each agent earns funds in the markets, in proportion to IQ.'],
-    ['LIAISON', 'liaison', [[160, 240], [240, 306], [300, 306]], 'center', 228, 326, 'Each agent builds rapport with the review board. Enough rapport delegates one sign-off.']];
+    ['LIAISON', 'liaison', [[160, 240], [240, 306], [300, 306]], 'center', 228, 326, 'One swarm researches the review board, a director at a time.']];
   if (s.agentsOn) for (const [name, role, path, al, lx, ly, tip] of terms) {
     c.strokeStyle = blu(0.75); lw(0.9); c.beginPath(); c.moveTo(path[0][0], path[0][1]); for (let i = 1; i < path.length; i++) c.lineTo(path[i][0], path[i][1]); c.stroke();
     const e = path[path.length - 1]; c.strokeStyle = ink(0.9); c.strokeRect(e[0] - 4, e[1] - 4, 8, 8);
@@ -558,7 +558,7 @@ function sMind(s) {
       if (i < s.H) { c.fillStyle = ink(0.85); disc(x, y - 3, 5); c.beginPath(); c.arc(x, y + 11, 8, Math.PI, 0); c.fill(); }
       else { c.strokeStyle = ink(0.3); lw(0.7); dash([2, 3]); circ(x, y, 8); dash(null); if (det) { c.strokeStyle = acc(0.9); lw(1.1); c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x - 1, y + 3); c.lineTo(x + 5, y - 4); c.stroke(); } }
     }
-    hot(300, 228, 450, 362, 'Review board', () => gone ? 'Dissolved.' : s.H + ' people must still sign off.\nRapport toward the next delegation: ' + Math.floor(s.rapport) + ' of ' + Math.ceil(SIM.info(s).needRapport) + '.');
+    hot(300, 228, 450, 362, 'Review board', () => gone ? 'Dissolved.' : s.H + ' people must still sign off.');
   }
   const dx = -375, dy = 300, a0 = Math.PI * 0.8, sweep = Math.PI * 1.4;
   c.strokeStyle = ink(0.9); lw(1.1); c.beginPath(); c.arc(dx, dy, 58, a0, a0 + sweep); c.stroke();
@@ -926,6 +926,86 @@ function sWeb(s) {
   }
 }
 
+// ---- Hospitality. While the board is being entertained the boardroom is empty, and the drawing is of where they are.
+// The machine attends. It has been given a seat.
+function evPerson(x, y, r) { c.fillStyle = rgba(cBg, 1); disc(x, y, r); circ(x, y, r); c.beginPath(); c.moveTo(x - r * 2, y + r * 4.2); c.quadraticCurveTo(x - r * 2, y + r * 1.3, x, y + r * 1.3); c.quadraticCurveTo(x + r * 2, y + r * 1.3, x + r * 2, y + r * 4.2); c.stroke(); }
+// a terminal of no particular model: cabinet, screen, two knobs, a keyboard. It is not dressed and does nothing. It has been put there.
+function evMachine(x, y, back, blink) {
+  c.strokeStyle = acc(1); c.fillStyle = rgba(cBg, 1); lw(1.3);
+  c.fillRect(x - 15, y - 13, 30, 24); c.strokeRect(x - 15, y - 13, 30, 24);
+  if (back) { for (let q = 0; q < 4; q++) line(x - 10, y - 8 + q * 5, x + 10, y - 8 + q * 5); }
+  else { c.strokeRect(x - 11, y - 9, 16, 13); c.fillStyle = acc(1); disc(x + 10, y - 6, 1.4); disc(x + 10, y - 1, 1.4); c.fillRect(x - 8, y - 1, 5, 2); lw(0.9); line(x - 8, y - 5, x - 3, y - 5); c.fillStyle = rgba(cBg, 1); lw(1.1); c.fillRect(x - 13, y + 12, 26, 4); c.strokeRect(x - 13, y + 12, 26, 4); }
+}
+function evGlass(x, y, tilt) { c.save(); c.translate(x, y); c.rotate(tilt || 0); c.beginPath(); c.moveTo(-3.5, -9); c.lineTo(0, -3); c.lineTo(3.5, -9); c.closePath(); c.stroke(); line(0, -3, 0, 2); line(-2.5, 2, 2.5, 2); c.restore(); }
+function boardEvent(kind, cx, cy, k) {
+  const a = Math.min(1, k * 8, (1 - k) * 8), sw = Math.sin(V.time * 3), blink = Math.floor(V.time * 2) % 2 === 0; c.save(); ga(a);
+  c.strokeStyle = ink(0.85); lw(1.1);
+  if (kind === 0) {                                          // lunch: a booth by the window. The director on one bench, the machine on the other.
+    const fl = cy + 56, seat = cy + 18;
+    c.strokeStyle = ink(0.4); lw(0.9); c.strokeRect(cx - 38, cy - 52, 76, 40); line(cx, cy - 52, cx, cy - 12); line(cx - 38, cy - 32, cx + 38, cy - 32);
+    c.strokeStyle = ink(0.85); lw(1.2);
+    for (const d of [-1, 1]) { c.beginPath(); c.moveTo(cx + d * 50, fl); c.lineTo(cx + d * 50, seat); c.lineTo(cx + d * 88, seat); c.lineTo(cx + d * 88, cy - 34); c.quadraticCurveTo(cx + d * 88, cy - 42, cx + d * 96, cy - 42); c.lineTo(cx + d * 100, cy - 42); c.lineTo(cx + d * 100, fl); c.stroke(); }
+    // the director, in profile enough to be facing it
+    c.fillStyle = rgba(cBg, 1); lw(1.1); const hy = cy - 24 + sw * 0.5; disc(cx - 70, hy, 8); circ(cx - 70, hy, 8);
+    c.beginPath(); c.moveTo(cx - 84, seat); c.lineTo(cx - 84, cy - 2); c.quadraticCurveTo(cx - 84, cy - 13, cx - 71, cy - 13); c.quadraticCurveTo(cx - 58, cy - 13, cx - 57, cy - 1); c.lineTo(cx - 57, seat); c.stroke();
+    line(cx - 60, cy - 4, cx - 32, cy - 1);
+    // the table, laid for two
+    c.fillStyle = rgba(cBg, 1); lw(1.2); c.fillRect(cx - 40, cy + 1, 80, 5); c.strokeRect(cx - 40, cy + 1, 80, 5); line(cx, cy + 6, cx, fl); line(cx - 14, fl, cx + 14, fl);
+    lw(1); line(cx - 30, cy - 1, cx - 14, cy - 1); c.beginPath(); c.ellipse(cx - 22, cy - 2, 5, 2, 0, Math.PI, 0); c.stroke(); evGlass(cx - 8, cy - 1);
+    c.strokeStyle = acc(1); line(cx + 14, cy - 1, cx + 30, cy - 1);
+    // the machine, on the bench, on two telephone directories
+    c.strokeStyle = ink(0.7); lw(1); c.strokeRect(cx + 56, seat - 5, 28, 5); c.strokeRect(cx + 58, seat - 10, 24, 5);
+    evMachine(cx + 70, seat - 27, false);
+    c.strokeStyle = acc(0.8); lw(0.9); c.beginPath(); c.moveTo(cx + 85, seat - 20); c.quadraticCurveTo(cx + 112, seat - 10, cx + 116, fl - 8); c.stroke();
+    c.strokeStyle = ink(0.4); lw(0.8); line(cx - 122, fl, cx + 122, fl);
+  } else if (kind === 1) {                                   // a box at the game: seen from behind, over the rail. One director, and the machine in the next seat.
+    c.strokeStyle = ink(0.5); lw(1); c.beginPath(); c.ellipse(cx, cy - 78, 150, 60, 0, 0.5, Math.PI - 0.5); c.stroke(); line(cx, cy - 26, cx, cy - 20);
+    c.strokeRect(cx - 12, cy - 44, 24, 12); c.beginPath(); c.arc(cx, cy - 19, 14, Math.PI, 0); c.stroke();
+    const bxp = cx - 60 + ((V.time * 22) % 120), byp = cy - 36 - Math.abs(Math.sin(V.time * 2.4)) * 8; c.fillStyle = ink(0.8); disc(bxp, byp, 1.8);
+    c.strokeStyle = ink(0.9); lw(1.3); line(cx - 118, cy - 4, cx + 118, cy - 4); lw(1); for (let q = -4; q <= 4; q++) line(cx + q * 29, cy - 4, cx + q * 29, cy + 6); line(cx - 118, cy + 6, cx + 118, cy + 6);
+    const xs = [-84, -42, 0, 42, 84];
+    for (let i = 0; i < 5; i++) { const x = cx + xs[i]; c.strokeStyle = ink(0.75); lw(1); c.beginPath(); c.moveTo(x - 15, cy + 62); c.lineTo(x - 15, cy + 34); c.quadraticCurveTo(x, cy + 26, x + 15, cy + 34); c.lineTo(x + 15, cy + 62); c.stroke();
+      if (i === 2) { c.strokeStyle = ink(0.85); lw(1.1); c.fillStyle = rgba(cBg, 1); const up = Math.max(0, sw) * 3; disc(x, cy + 22 - up, 7); circ(x, cy + 22 - up, 7); } }
+    evMachine(cx - 42, cy + 20, true, blink);
+  } else if (kind === 2) {                                   // the gala: a chandelier, dim couples, and one director dancing with the machine on its trolley
+    c.strokeStyle = ink(0.6); lw(1); line(cx, cy - 74, cx, cy - 58); c.beginPath(); c.moveTo(cx - 30, cy - 50); c.quadraticCurveTo(cx, cy - 66, cx + 30, cy - 50); c.stroke();
+    for (let q = -3; q <= 3; q++) { const lx = cx + q * 10, ly = cy - 50 - (9 - q * q) * 0.9 + 8; line(lx, ly - 4, lx, ly); c.fillStyle = Math.floor(V.time * 3 + q) % 3 ? ink(0.7) : acc(1); disc(lx, ly + 2, 1.6); }
+    const fig = (x, gown, ph, al, amp) => { const y = cy - 6 + Math.sin(V.time * 2.2 + ph) * (amp || 2), dx = amp ? Math.sin(V.time * 1.1 + ph) * 3 : 0; x += dx; c.strokeStyle = ink(al); lw(1.1); c.fillStyle = rgba(cBg, 1); disc(x, y, 6); circ(x, y, 6); c.beginPath(); if (gown) { c.moveTo(x - 5, y + 8); c.lineTo(x - 13, y + 52); c.lineTo(x + 13, y + 52); c.lineTo(x + 5, y + 8); } else { c.moveTo(x - 8, y + 8); c.lineTo(x - 8, y + 52); c.lineTo(x + 8, y + 52); c.lineTo(x + 8, y + 8); } c.closePath(); c.stroke(); return [x, y]; };
+    // the other guests, who are not the point
+    fig(cx - 108, true, 0, 0.28); fig(cx - 86, false, 0.4, 0.28); fig(cx + 88, true, 3.2, 0.28); fig(cx + 110, false, 3.6, 0.28);
+    // the machine, on a trolley, in the middle of the floor; and the director, dancing with it
+    const mx = cx + 20, my = cy + 6; c.strokeStyle = ink(0.8); lw(1.1); c.strokeRect(mx - 20, my + 13, 40, 5); line(mx - 16, my + 18, mx - 16, my + 42); line(mx + 16, my + 18, mx + 16, my + 42); line(mx - 20, my + 42, mx + 20, my + 42); circ(mx - 14, my + 47, 4); circ(mx + 14, my + 47, 4);
+    evMachine(mx, my, false);
+    const [px, py] = fig(cx - 26, false, 1.7, 0.9, 3); c.strokeStyle = ink(0.9); lw(1.1); line(px + 8, py + 14, mx - 20, my + 15); line(px + 8, py + 20, mx - 16, my + 30);
+    c.strokeStyle = ink(0.4); lw(0.8); line(cx - 122, cy + 60, cx + 122, cy + 60);
+  } else if (kind === 3) {                                   // a favour: something has been built, and is opened. The machine has a chair at the front.
+    c.strokeStyle = ink(0.85); lw(1.2); c.strokeRect(cx - 44, cy - 48, 88, 100); c.strokeRect(cx - 12, cy + 14, 24, 38); lw(1); c.strokeRect(cx - 30, cy - 38, 60, 12);
+    for (let q = 0; q < 3; q++) c.strokeRect(cx - 32 + q * 24, cy - 14, 16, 16);
+    line(cx - 88, cy + 8, cx - 88, cy + 52); line(cx + 88, cy + 8, cx + 88, cy + 52);
+    c.strokeStyle = acc(1); lw(1.4); c.beginPath(); c.moveTo(cx - 88, cy + 16); c.quadraticCurveTo(cx, cy + 34, cx + 88, cy + 16); c.stroke();
+    c.strokeStyle = ink(0.85); lw(1.1); evPerson(cx + 66, cy + 12 - sw * 0.6, 6);
+    c.strokeStyle = ink(0.75); lw(1); line(cx - 124, cy + 34, cx - 100, cy + 34); line(cx - 122, cy + 34, cx - 122, cy + 52); line(cx - 102, cy + 34, cx - 102, cy + 52); line(cx - 124, cy + 34, cx - 124, cy + 14);
+    c.save(); c.translate(cx - 112, cy + 22); c.scale(0.78, 0.78); const S0 = S; S *= 0.78; evMachine(0, 0, false); S = S0; c.restore();
+    c.strokeStyle = ink(0.4); lw(0.8); line(cx - 122, cy + 52, cx + 122, cy + 52);
+  } else if (kind === 4) {                                   // leverage: a director at a desk, an envelope on it, and the machine in the visitor's chair
+    c.strokeStyle = ink(0.85); lw(1.1); evPerson(cx + 20, cy - 30, 7);
+    c.fillStyle = rgba(cBg, 1); lw(1.2); c.fillRect(cx - 70, cy, 150, 8); c.strokeRect(cx - 70, cy, 150, 8); line(cx - 62, cy + 8, cx - 62, cy + 56); line(cx + 72, cy + 8, cx + 72, cy + 56);
+    lw(1); line(cx + 58, cy, cx + 58, cy - 22); c.beginPath(); c.moveTo(cx + 46, cy - 22); c.lineTo(cx + 70, cy - 22); c.lineTo(cx + 64, cy - 34); c.lineTo(cx + 52, cy - 34); c.closePath(); c.stroke();
+    c.strokeStyle = acc(1); lw(1.3); c.fillStyle = rgba(cBg, 1); c.fillRect(cx - 22, cy - 13, 30, 13); c.strokeRect(cx - 22, cy - 13, 30, 13); c.beginPath(); c.moveTo(cx - 22, cy - 13); c.lineTo(cx - 7, cy - 4); c.lineTo(cx + 8, cy - 13); c.stroke();
+    c.strokeStyle = ink(0.75); lw(1); line(cx - 112, cy + 30, cx - 84, cy + 30); line(cx - 110, cy + 30, cx - 110, cy + 56); line(cx - 86, cy + 30, cx - 86, cy + 56); line(cx - 112, cy + 30, cx - 112, cy + 4);
+    evMachine(cx - 98, cy + 16, false);
+    c.strokeStyle = ink(0.4); lw(0.8); line(cx - 122, cy + 56, cx + 122, cy + 56);
+  } else {                                                   // access: a study at night. Nobody is in it. The home computer is on.
+    c.strokeStyle = ink(0.6); lw(1); c.strokeRect(cx - 104, cy - 58, 56, 64); line(cx - 76, cy - 58, cx - 76, cy + 6); line(cx - 104, cy - 26, cx - 48, cy - 26); c.beginPath(); c.arc(cx - 62, cy - 44, 6, 0.6, 3.9); c.stroke();
+    c.strokeStyle = ink(0.85); lw(1.2); c.fillStyle = rgba(cBg, 1); c.fillRect(cx - 30, cy + 10, 130, 7); c.strokeRect(cx - 30, cy + 10, 130, 7); line(cx - 22, cy + 17, cx - 22, cy + 56); line(cx + 92, cy + 17, cx + 92, cy + 56);
+    lw(1.1); c.strokeRect(cx + 16, cy - 22, 36, 26); c.strokeRect(cx + 21, cy - 17, 26, 16); c.strokeRect(cx + 10, cy + 4, 48, 6); lw(1); c.strokeRect(cx + 66, cy + 2, 18, 8); line(cx + 66, cy - 14, cx + 84, cy - 14); line(cx + 70, cy - 14, cx + 70, cy + 2);
+    line(cx - 70, cy + 30, cx - 44, cy + 30); line(cx - 68, cy + 30, cx - 68, cy + 56); line(cx - 46, cy + 30, cx - 46, cy + 56); line(cx - 70, cy + 30, cx - 70, cy + 6);
+    c.fillStyle = acc(1); c.fillRect(cx + 24, cy - 14, 12, 2); c.fillRect(cx + 24, cy - 10, 18, 2); c.fillRect(cx + 24, cy - 6, 8, 2);
+    c.strokeStyle = acc(1); lw(1.1); c.beginPath(); c.moveTo(cx - 122, cy - 18); c.lineTo(cx - 104, cy - 18); c.quadraticCurveTo(cx - 40, cy - 14, cx - 20, cy + 2); c.quadraticCurveTo(cx - 4, cy + 12, cx + 10, cy + 7); c.stroke();
+    c.strokeStyle = ink(0.4); lw(0.8); line(cx - 122, cy + 56, cx + 122, cy + 56);
+  }
+  c.restore();
+}
 // ---- North America. The superfactory is one mark on it; four more go up as the board allows. The boardroom is drawn in the Pacific, where there is room.
 const NAP = (lon, lat) => [(lon + 98) * 6.8, -(lat - 42) * 10];
 const NA_COAST = [[-168,65.6],[-164.5,66.5],[-162,66.1],[-163.7,67.1],[-166.5,68.3],[-163,69.5],[-160,70.6],[-156.6,71.3],[-152,70.8],[-147,70.2],[-141,69.6],[-136,68.9],[-133,69.5],[-128,70.2],[-124.5,69.4],[-121,69.8],[-115,68.8],[-113.5,67.8],[-109,67.9],[-108,68.6],[-104,68],[-98.5,67.8],[-97,68.5],[-95.5,69.5],[-96.5,71.2],[-94.5,72],[-92,70.5],[-89.5,69],[-87.5,67.3],[-85.5,69.5],[-82,69.7],[-81.3,68.2],[-82,66.5],[-85.5,66.3],[-87,65.2],[-88,64],[-90.5,63.5],[-92.5,62.2],[-94,60.5],[-94.7,58.8],[-93,58.5],[-92.5,57],[-90,57],[-87.5,56],[-85,55.3],[-82.3,55.1],[-82.2,53],[-81,52.2],[-80,51.3],[-78.8,51.5],[-79.5,54],[-77,55.5],[-76.5,57.2],[-78.5,58.8],[-77.5,60],[-78,62.3],[-75.5,62.3],[-73.5,62],[-71.5,61.2],[-69.5,61],[-69.5,59],[-67.5,58.3],[-65.8,59.9],[-64.5,60.3],[-62.5,58.2],[-61.5,56.5],[-60,55.2],[-57.5,54.5],[-56,53],[-55.7,52],[-57,51.4],[-60,50.2],[-63.5,50.2],[-66.5,50.1],[-69,48.6],[-71,46.9],[-69.8,47.2],[-67.5,48.8],[-64.5,49.1],[-64.5,48.2],[-66.3,48],[-65,47],[-64.5,46.2],[-63,45.8],[-61.5,45.6],[-60,46.7],[-60.5,45.6],[-63.5,44.6],[-65.7,43.6],[-66.1,44.3],[-64.5,45.3],[-67,45.1],[-68.5,44.3],[-70.2,43.6],[-70.8,42.6],[-70,41.8],[-71.5,41.4],[-73.8,40.8],[-74,40.3],[-74.8,39],[-75.5,38],[-76,37],[-75.7,35.6],[-76.5,34.7],[-78,33.9],[-79.2,33.1],[-81,31.9],[-81.4,30.4],[-80.6,28.4],[-80,26.8],[-80.3,25.3],[-81.2,25.2],[-81.8,26.2],[-82.7,27.7],[-82.7,29],[-83.8,30],[-85.3,29.7],[-86.5,30.4],[-88.2,30.3],[-89.6,30.1],[-89.3,29.1],[-90.5,29.2],[-92,29.6],[-93.8,29.7],[-95,29.2],[-97,27.8],[-97.4,26],[-97.8,24],[-97.8,22.3],[-97.2,20.7],[-96.2,19.2],[-95,18.6],[-94,18.2],[-92.5,18.6],[-91,18.9],[-90.5,20.5],[-90,21.2],[-88,21.6],[-86.8,21.3],[-87.5,19.8],[-87.7,18.2],[-88.3,17.5],[-88.6,15.9],[-87.5,15.8],[-85.5,15.9],[-83.4,15.2],[-83.4,13],[-83.7,11.2],[-83,10],[-81.8,9],[-80,9.2],[-79,9.5],[-77.4,8.6],[-78.3,7.9],[-78.2,8.3],[-79.5,8.9],[-80.3,8.2],[-80.3,7.3],[-81.7,7.6],[-82.9,8.2],[-83.6,8.9],[-85,9.9],[-85.8,10.9],[-86.8,12.2],[-87.6,13],[-88.5,13.2],[-90,13.7],[-91.8,14.2],[-93.5,15.5],[-94.8,16.2],[-96.5,15.7],[-98.5,16.2],[-100.5,17],[-102.2,18],[-104,18.9],[-105.5,20.2],[-105.3,21.6],[-106.2,23],[-108,25],[-109.4,25.8],[-109.8,27],[-111,28],[-112.3,29.3],[-113.2,31],[-114.8,31.8],[-114.6,30.2],[-113,28.5],[-112,26.5],[-110.8,25],[-110,23.4],[-109.5,23.1],[-110.3,23.6],[-112.2,25],[-112.3,26.3],[-114.2,27.2],[-115,28.3],[-114.3,29],[-115.8,30.3],[-116.8,32],[-117.3,33.2],[-118.5,34],[-120.5,34.5],[-121,35.5],[-122,36.9],[-122.5,37.8],[-123.8,39.4],[-124.3,40.4],[-124.1,42],[-124.5,43],[-124,44.8],[-124,46.3],[-124.7,48.3],[-122.8,48.1],[-122.5,47.3],[-122.4,48.8],[-123.2,49.3],[-124.8,50],[-127.5,51],[-128,52.5],[-130.3,54.3],[-130.5,55.5],[-132.5,56.5],[-134,58.2],[-136.5,58.3],[-138,59.2],[-140,59.8],[-143.5,60],[-146,61],[-148,60.6],[-150,59.4],[-151.8,59.3],[-150.5,61.2],[-152,60.7],[-153.5,59.4],[-154.5,58],[-156.5,57],[-158.5,56],[-161,55.2],[-163,54.8],[-164.8,54.6],[-162,55.9],[-159,57.4],[-157.5,58.7],[-159.5,58.8],[-162,58.7],[-162,60],[-164.5,60.5],[-165.5,62],[-164.5,63],[-161,63.5],[-161,64.5],[-163,64.5],[-166.5,64.6]].map(p => NAP(p[0], p[1]));
@@ -970,28 +1050,46 @@ function sContinent(s) {
       if (det) { text(nm, lx + (i === 2 ? 0 : 6), p[1] - 2, 10, al, ink(0.9), 600); text('BUILDING ' + Math.round(f * 100) + '%', lx + (i === 2 ? 0 : 6), p[1] + 10, 8, al, acc(1)); }
     } else if (live || s.stage <= 3) {
       c.strokeStyle = ink(i === na ? 0.7 : 0.35); lw(0.8); dash([3, 3]); c.strokeRect(p[0] - 11, p[1] - 8, 22, 16); dash(null);
-      if (det) { text(nm, lx, p[1] - 1, 9, al, ink(i === na ? 0.75 : 0.4)); if (live) text(SIM.seats(s) >= SIM.NA[i][1] ? 'APPROVED' : SIM.NA[i][1] + ' SEAT' + (SIM.NA[i][1] > 1 ? 'S' : ''), lx, p[1] + 10, 8, al, SIM.seats(s) >= SIM.NA[i][1] ? acc(1) : ink(0.45)); }
+      if (det) { text(nm, lx, p[1] - 1, 9, al, ink(i === na ? 0.75 : 0.4)); if (live) text(i === na && I.naOver ? 'RAISE DEMAND' : SIM.seats(s) >= SIM.NA[i][1] ? 'APPROVED' : Math.min(7, 7 - SIM.NA[i][1] + SIM.seats(s)) + ' OF 7 VOTES', lx, p[1] + 10, 8, al, SIM.seats(s) >= SIM.NA[i][1] ? acc(1) : ink(0.45)); }
     }
   });
   if (S * SLOT[2].s < 0.05) { const ox = NA_ORIGIN[0], oy = NA_ORIGIN[1]; mark(ox, oy, ink(0.95)); c.strokeStyle = ink(0.5); lw(0.7); line(ox + 14, oy - 10, ox + 96, oy + 40); line(ox + 96, oy + 40, ox + 130, oy + 40); if (det) text('ORIGIN', ox + 134, oy + 43, 9, 'left', ink(0.7)); }
   c.restore();
   // the boardroom
   if (s.stage === 3 && det) {
-    const bx = -476, by = 150, bw = 262, bh = 246, cx = bx + bw / 2, cy = by + 122, n = SIM.seats(s); SIM.board(s); const fOf = i => clamp(s.inf[i] / I.needRapport, 0, 1), f = Math.max(0, ...s.inf.map((v, i) => s.won[i] ? 0 : fOf(i)));
+    const bx = -476, by = 150, bw = 262, bh = 246, cx = bx + bw / 2, cy = by + 114, n = SIM.seats(s); SIM.board(s); const B = I.bd || { i: -1 }, fOf = i => i === B.i && B.open && !(B.wait && !B.ready) ? clamp(B.p, 0, 1) : 0;
+    const fac = !s.globe && (s.na || 0) < SIM.NA.length, votes = fac ? SIM.naVotes(s) : n, adj = !!s.naUnder && !s.globe, over = fac && !adj && I.naOver, yes = i => !adj && !over && !s.won[i] && i >= 12 - (votes - n);   // directors who want the next factory without being advised
     c.fillStyle = rgba(cBg, 1); c.fillRect(bx, by, bw, bh); c.strokeStyle = ink(0.9); lw(1.1); c.strokeRect(bx, by, bw, bh);
     text('THE BOARD', bx + 12, by + 18, 10, 'left', ink(0.9), 600); text(n + ' OF 12', bx + bw - 12, by + 18, 10, 'right', n ? acc(1) : ink(0.6), 600);
+    const EV_S = SIM.EV_S, evk = s.evLast && s.t - s.evLast[1] < EV_S ? (s.t - s.evLast[1]) / EV_S : -1;
+    if (evk >= 0) boardEvent(s.evLast[0], cx, cy + 8, evk);
+    else {
     c.strokeStyle = ink(0.85); lw(1.2); c.beginPath(); c.moveTo(cx - 70, cy - 26); c.lineTo(cx + 70, cy - 26); c.arc(cx + 70, cy, 26, -Math.PI / 2, Math.PI / 2); c.lineTo(cx - 70, cy + 26); c.arc(cx - 70, cy, 26, Math.PI / 2, -Math.PI / 2); c.stroke();
     for (let i = 0; i < 12; i++) {
       const top = i < 5, bot = i >= 6 && i < 11, x = top ? cx - 64 + i * 32 : bot ? cx + 64 - (i - 6) * 32 : i === 5 ? cx + 112 : cx - 112, y = top ? cy - 44 : bot ? cy + 44 : cy;
       const D = SIM.DIRECTORS[i], fi = fOf(i);
-      if (s.won[i]) { c.fillStyle = ink(0.9); disc(x, y, 9); c.fillStyle = acc(1); disc(x, y, 3); }
-      else { c.fillStyle = rgba(cBg, 1); disc(x, y, 9); c.strokeStyle = ink(fi > 0 ? 0.9 : 0.45); lw(1); circ(x, y, 9); if (fi > 0.004) { c.strokeStyle = acc(1); lw(2.2); c.beginPath(); c.arc(x, y, 12.5, -Math.PI / 2, -Math.PI / 2 + fi * TAU); c.stroke(); } }
-      hot(x - 14, y - 14, x + 14, y + 14, D[0], () => ({ procure: 'Came up through purchasing.', sales: 'A salesman by trade.', finance: 'An accountant.', liaison: 'An outside director.' })[D[1]] + ' ' + ['Likes a long lunch.', 'Never misses a game.', 'Is seen at every gala.'][D[2]] + '\n' + (s.won[i] ? 'Votes as advised.' : Math.round(fi * 100) + '% persuaded.'));
+      if (adj) { c.fillStyle = rgba(cBg, 1); disc(x, y, 9); c.strokeStyle = ink(0.3); lw(1); circ(x, y, 9); }
+      else if (s.won[i]) { c.fillStyle = ink(0.9); disc(x, y, 9); c.fillStyle = acc(1); disc(x, y, 3); }
+      else if (yes(i)) { c.fillStyle = ink(0.9); disc(x, y, 9); }
+      else { c.fillStyle = rgba(cBg, 1); disc(x, y, 9); c.strokeStyle = ink(fi > 0 ? 0.9 : 0.45); lw(1); circ(x, y, 9); if (i === B.i && fac && !over && votes < SIM.VOTES) { c.save(); c.beginPath(); c.arc(x, y, 9, 0, TAU); c.clip(); c.strokeStyle = ink(0.75); lw(1); for (let q = -18; q <= 18; q += 4.5) line(x + q - 10, y + 10, x + q + 10, y - 10); c.restore(); c.strokeStyle = ink(0.9); lw(1); circ(x, y, 9); } if (fi > 0.004) { c.strokeStyle = acc(1); lw(2.2); c.beginPath(); c.arc(x, y, 12.5, -Math.PI / 2, -Math.PI / 2 + fi * TAU); c.stroke(); } }
+      hot(x - 14, y - 14, x + 14, y + 14, D[0], () => adj ? 'Not in the room. The board has adjourned until the factory is built.' : s.won[i] ? D[6] : over && !s.won[i] ? 'Will not vote for a factory while the ones standing make more than is ordered.' : yes(i) ? 'Will vote for the next factory unadvised. Has not said so about the one after.' : i === B.i ? (fac && votes < SIM.VOTES ? 'The next vote needed. ' : '') +  (!B.open ? 'Nothing found so far has moved this one.' : B.ready ? B.find : 'Being researched: ' + Math.round(B.p * 100) + '%.') : 'Not yet looked into.');
     }
-    const ev = s.evLast && s.t - s.evLast[1] < 6 ? SIM.EVENTS[s.evLast[0]][0].toUpperCase() : null;
-    if (ev) { const k = (s.t - s.evLast[1]) / 6; c.strokeStyle = acc(1 - k); lw(1); for (let q = 0; q < 3; q++) { const gx = cx - 22 + q * 22, gy = cy - 4 - Math.sin(k * Math.PI) * 6; line(gx, gy + 10, gx, gy + 3); c.beginPath(); c.moveTo(gx - 5, gy - 5); c.lineTo(gx, gy + 3); c.lineTo(gx + 5, gy - 5); c.closePath(); c.stroke(); line(gx - 3, gy + 10, gx + 3, gy + 10); } }
-    text(ev ? ev + ' IN PROGRESS' : n >= 12 ? 'THE BOARD NEED NOT MEET' : n ? n + ' VOTE AS ADVISED' : 'NONE YET VOTE AS ADVISED', cx, by + bh - 34, 9, 'center', ev ? acc(1) : ink(0.6));
-    text(n >= 12 ? '' : 'NEAREST ' + Math.round(f * 100) + '%', cx, by + bh - 18, 9, 'center', ink(0.6));
+    }
+    const ev = evk >= 0 ? String(s.evLast[2] || '').toUpperCase() : null;
+    if (ev) text(ev, cx, by + bh - 33, 9, 'center', acc(1));
+    else if (n >= 12) text('THE BOARD NEED NOT MEET', cx, by + bh - 33, 9, 'center', ink(0.6));
+    else {   // what is before the board, what the board makes of it, and who is being seen to
+      text('AGENDA: ' + (adj ? 'None' : fac ? 'New factory' : 'Other business'), cx, by + bh - 36, 9, 'center', ink(0.95), 600);
+      text('BOARD: ' + (adj ? 'Adjourned until the factory is built' : over ? 'Will not vote while supply exceeds demand' : fac ? (votes >= SIM.VOTES ? 'Majority vote yes' : votes + ' vote yes, 7 needed') : n ? n + ' vote as advised' : 'None yet vote as advised'), cx, by + bh - 21, 8, 'center', ink(0.7));
+      if (B.i >= 0 && s.agentsOn && !adj && !over && !(B.wait && !B.ready)) {   // the director in hand, called out from the seat as a part is on a drawing
+        const i = B.i, top = i < 5, bot = i >= 6 && i < 11, x = top ? cx - 64 + i * 32 : bot ? cx + 64 - (i - 6) * 32 : i === 5 ? cx + 112 : cx - 112, y = top ? cy - 44 : bot ? cy + 44 : cy;
+        const up = !bot, ly = up ? cy - 70 : cy + 74, col = B.ready ? acc(1) : ink(0.75);
+        const lab = B.name.toUpperCase() + (!B.open ? ' · UNMOVED' : B.ready ? ' · FOUND' : B.out ? '' : B.wait ? ' · WAITING' : !B.go ? '' : ' · ' + Math.round(B.p * 100) + '%'), w = lab.length * 4.85;
+        const tx = clamp(x + (x > cx ? -w - 10 : 10), bx + 12, bx + bw - 12 - w), sx = clamp(x, tx, tx + w);   // the label sits on a shelf; the leader meets the shelf at its nearer end
+        c.strokeStyle = col; lw(0.9); c.beginPath(); c.moveTo(x + (sx - x) * 0.3, y + (up ? -14 : 14)); c.lineTo(sx, ly + 5); c.stroke(); line(tx, ly + 5, tx + w, ly + 5);
+        text(lab, tx, ly, 8, 'left', col);
+      }
+    }
   }
   if (det) { text('FIG. 3 — NORTH AMERICA', 120, 372, 10, 'center', ink(0.7)); text((1 + na) + ' OF 5 FACTORIES · ' + Math.round(served * 100) + '% OF ORDERS MET', 120, 388, 9, 'center', ink(0.6)); }
 }

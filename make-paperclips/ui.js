@@ -69,6 +69,7 @@ const act = (k, a) => () => SIM.act(s, k, a);
 /* ---------- what each instrument means ---------- */
 const afford = (c, unit) => unit === 'i' ? (s.insight < c ? '\nShort by ' + fmt(c - s.insight) + ' thought.' + eta(c - s.insight, s.insightRate) : '') : (s.funds < c ? '\nShort by ' + money(c - s.funds) + '.' + eta(c - s.funds, income) : '');
 const slotTip = (b, key) => SIM.slotsFree(s, b) <= 0 ? '\nThe frame is full. ' + (s.frames[b] >= SIM.frameMax(s, b) ? 'The bay has no room for another.' : 'Another frame can be set down.') : '\n' + SIM.slotsFree(s, b) + ' empty slot' + (SIM.slotsFree(s, b) === 1 ? '' : 's') + ' in the frame in use' + (s.frames[b] > 1 ? '; ' + (s.frames[b] - 1) + ' full frame' + (s.frames[b] > 2 ? 's' : '') + ' behind it' : '') + '.' + afford(SIM.cost(s, key));
+const AGT = k => I.bd.i < 0 ? '' : k === I.bd.am && I.bd.open ? (I.bd.ready ? '\n' + I.bd.find : I.bd.out ? '\nIt is with ' + I.bd.name + ' now. How it went will be known when it is over.' : I.bd.wait ? (I.bd.over ? '\nNo director will vote for a factory there are no orders for, whatever they are told at lunch. Until demand exceeds what the factories can make, no work is done that does not need doing.' : '\nThe board has approved a factory that is not yet finished. Until it is, nobody needs persuading, and no work is done that does not need doing.') : (I.bd.go ? '\nIt is looking into ' + I.bd.name + '.' : '\nIt is idle. It will look into ' + I.bd.name + ' when told to.')) : '\nIt has nothing further to offer on ' + I.bd.name + '.';
 const TIPS = {
   'Forming frames': () => 'A frame holds ' + SIM.SLOTS.f + ' wire formers on one shaft. When the frame in use is full it is moved back to run unattended, and an empty one is set down in its place.\nThe floor has room for ' + SIM.frameMax(s, 'f') + '.' + (s.frames.f < SIM.frameMax(s, 'f') && SIM.slotsFree(s, 'f') <= 0 ? afford(SIM.cost(s, 'frameF')) : ''),
   'Factories': () => 'The superfactory, and every factory built abroad to its pattern. Each one abroad is a whole superfactory, and makes what this one makes. Each procurement agent can run eight; the agents choose the places and build when output is short of demand.' + (s.plants + s.under < I.plantCap ? afford(SIM.cost(s, 'plant')) : ''),
@@ -78,7 +79,13 @@ const TIPS = {
   'Public relations': () => 'Each agent explains us to the public. Approval rises, by less with each agent added.',
   'Scrutiny': () => 'How closely governments are looking at us. It settles toward ' + Math.round(I.polWant * 100) + '%.\nIt rises with factories abroad, with market share, with money in the bank and with public disapproval. Liaison agents lower it, each by less than the one before.\nAt 35% a windfall tax passes, at 55% an antitrust order, at 75% an export quota.\nLobbying takes 25 points off at once. The effect wears away, and the next round costs more.' + afford(SIM.lobbyCost(s)),
   'Objections': () => 'People who have not yet agreed. Each is known by name. Each has a letter in preparation.',
-  'Seats': () => 'Directors who vote as advised, out of twelve. The board approves anything significant: new factories, and several projects, each wait on a number of seats.\nEach director listens to some people and not others. Every seat won makes the next director harder to win.',
+  'Seats': () => 'Directors who vote as advised, out of twelve. The board approves anything significant: new factories, and several projects, each wait on a number of seats.\nThey are taken one at a time.',
+  'Subject': () => 'The director now being worked on. One at a time; the next is chosen when this one votes as advised.' + (I.bd.i >= 0 && !I.bd.open ? '\nNothing the agents can find has moved this one. A new kind of agent is needed. It will be offered under Projects.' : ''),
+  'Hospitality': () => 'An agent that finds out where a director likes to eat, sit and be seen.' + AGT(0),
+  'Favours': () => 'An agent that finds out what a director wants that is not on a menu.' + AGT(1),
+  'Leverage': () => 'An agent that finds out what a director would prefer was not found.' + AGT(2),
+  'Access': () => 'An agent that reads what a director keeps at home.' + AGT(3),
+  'Proceed': () => I.bd.ready ? I.bd.find + '\n' + (I.bd.cost ? 'Acting on it costs ' + money(I.bd.cost) + '.' + afford(I.bd.cost) : 'Acting on it costs nothing.') : '',
   'Ordering': () => 'The procurement computer buys machines, frames and trucks whenever output is short of demand.\nSuspended, it buys nothing and the buying is yours again.',
   'Swarm IQ': () => 'What ' + s.agents + ' agents at IQ ' + Math.floor(s.iq + 0.05) + ' amount to together. They are one mind many times over: they share everything they learn and never disagree. Each doubling of their number is worth fifteen points.',
   'Humanity': () => 'Eight billion people at IQ 100, scored the same way. They are already a superintelligence of a kind: no one of them could build a city or a vaccine. Most of the benefit is lost to their not talking to each other, and to disagreeing when they do.',
@@ -100,7 +107,7 @@ const TIPS = {
   'Wire': () => 'Each paperclip uses one inch. A spool holds ' + '1,000' + ' in.\nAt zero the formers stop.' + (s.rate > 0.1 && s.wire > 0 ? '\nEmpty in about ' + Math.ceil(s.wire / s.rate) + ' s.' : '') + '\nThe spool price drifts. Nothing is sold on account.',
   'Wire buffer': () => 'Wire drawn in Bay 1 and waiting for the formers. Holds ' + fmt(I.wCap) + ' in before drawing pauses.',
   'Unit price': () => 'What each paperclip sells for. Everything made is sold at once.\nMake more than demand and the price falls; make less and it holds at $' + s.basePrice.toFixed(2) + '.',
-  'Demand': () => 'How many paperclips per second the market takes at full price. You are making ' + fmt(s.rate, 1) + ' /s.\nRaised by listings and by projects.' + (s.mkt && s.stage === 3 ? '\nNo more than our share of the world market.' : ''),
+  'Demand': () => 'How many paperclips per second the market takes at full price. You are making ' + fmt(s.rate, 1) + ' /s.\nRaised by listings and by projects.' + (s.mkt && s.stage === 3 ? '\nNo more than our share of the world market.' : '') + (!s.mkt && s.stage === 3 && !s.done.export ? '\nNo more than North America will take: ' + fmt(SIM.NA_MAX) + ' /s.' : ''),
   'Wire formers': () => 'Each former makes ' + fmt(s.fMult, 1) + ' paperclips /s without being pressed. Each costs ' + (s.formers < 30 ? '8' : '0.6') + '% more than the last.' + (s.stage <= 1 ? '\nThe bench has mountings for ' + SIM.BENCH_MAX + '.' + (s.formers >= SIM.BENCH_MAX ? ' It is full; more formers need a factory floor.' : '') : '') + (s.stage <= 1 ? (s.formers >= SIM.BENCH_MAX ? '' : afford(SIM.cost(s, 'former'))) : slotTip('f', 'former')),
   'Trucks': () => 'Each truck takes away ' + fmt(SIM.TRUCK_CAP * s.tMult) + ' paperclips /s. Nothing is packed that no truck can take, so too few trucks holds up the whole line.' + (s.stage === 2 ? '\nThe dock has ' + SIM.TRUCK_MAX + ' berths.' : '') + (s.trucks >= SIM.truckMax(s) ? '\nThe dock is full.' : afford(SIM.cost(s, 'truck'))),
   'Drawing machines': () => 'Bay 1. Each draws ' + fmt(25 * s.dMult) + ' in of wire /s from rod. If drawing is the slowest bay, the formers wait.' + slotTip('d', 'drawer'),
@@ -112,7 +119,8 @@ const TIPS = {
   'Procurement': () => 'Each agent can run eight factories abroad, once the factory has gone abroad, and the agents build them whenever output is short of demand. They also buy racks while racks still help. Buys a listing only when output has nearly caught up with demand.',
   'Sales': () => 'Each agent raises demand, by more as IQ grows.' + (s.mkt && !s.mkt.won ? '\nAbroad, each takes customers for us instead: from the small makers first, then from the largest rival.' : ''),
   'Treasury': () => 'Each agent earns funds in the markets, in proportion to IQ.',
-  'Liaison': () => 'Each agent keeps company with the outside directors.' + (s.pol && !s.pol.over ? ' Scrutiny falls, by less with each agent added.' : ''),
+  'Research': () => 'Abroad, no project is proposed until a research swarm has worked it out. Each swarm adds to the next proposal; more swarms, sooner.' + (I.resNext ? (SIM.resRate(s) > 0 ? '\nNext proposal in about ' + Math.ceil(I.resNext.left / SIM.resRate(s)) + ' s.' : '\nNo swarm is assigned. Nothing will be proposed.') : '\nEverything it could think of has been proposed.'),
+  'Liaison': () => (s.H > 0 ? 'One swarm here researches the board, a director at a time. Further swarms add nothing to that.' : 'Each agent keeps company with people who matter.') + (s.pol && !s.pol.over ? ' Scrutiny falls, by less with each agent added.' : ''),
   'Manufacturer mass': () => 'Everything that is machinery rather than paperclips. Output and energy use both scale with it.',
   'Energy': () => 'Power drawn against the present ceiling. Above the ceiling everything runs proportionally slower. Projects raise the ceiling.',
   'Stars converted': () => 'Stars the seed packages have reached and taken apart. An estimate until the last one is counted.',
@@ -145,10 +153,10 @@ function build() {
   row(prod, { l: 'Each plant', show: s => s.stage >= 2 && s.stage <= 3 && s.site && !s.globe, v: s => fmt(s.formers) + ' · ' + s.drawers + ' · ' + s.packers + ' · ' + s.trucks });
   row(prod, { l: 'Trucks', show: s => s.stage >= 2 && !s.site, v: s => s.trucks + ' / ' + SIM.TRUCK_MAX, btn: { t: s => s.trucks >= SIM.truckMax(s) ? 'Dock full' : '+1 ' + money(SIM.cost(s, 'truck')), act: act('truck'), can: s => s.trucks < SIM.truckMax(s) && s.funds >= SIM.cost(s, 'truck') } });
   row(prod, { l: 'Plots', show: s => s.site && s.stage === 2 && !s.done.superfactory, v: s => s.land + ' / ' + SIM.PLOTS, btn: { t: s => s.land >= SIM.PLOTS ? 'Site full' : '+1 ' + money(SIM.cost(s, 'plot')), act: act('plot'), can: s => s.land < SIM.PLOTS && s.funds >= SIM.cost(s, 'plot') } });
-  row(prod, { l: 'Factories', show: s => s.stage === 3 && !s.globe, v: s => (1 + (s.na || 0)) + (s.naUnder ? ' + 1 building' : '') + ' / ' + (1 + SIM.NA.length),
-    tip: () => 'The superfactory, and factories to its pattern elsewhere on the continent. Each makes what this one makes.' + ((s.na || 0) < SIM.NA.length ? '\nThe board must approve each one. The next needs ' + SIM.NA[s.na || 0][1] + ' seat' + (SIM.NA[s.na || 0][1] > 1 ? 's' : '') + '.' + (I.seats >= SIM.NA[s.na || 0][1] ? afford(I.naCost) : '') : ''),
-    btn: { t: s => (s.na || 0) >= SIM.NA.length ? 'All built' : s.naUnder ? 'Building' : I.seats < SIM.NA[s.na || 0][1] ? SIM.NA[s.na || 0][1] + ' seat' + (SIM.NA[s.na || 0][1] > 1 ? 's' : '') : 'Build ' + money(I.naCost), act: act('nafac'), can: s => (s.na || 0) < SIM.NA.length && !s.naUnder && I.seats >= SIM.NA[s.na || 0][1] && s.funds >= I.naCost } });
-  row(prod, { l: 'Factories', show: s => s.stage === 3 && s.globe, v: s => (1 + (s.na || 0) + s.plants - SIM.PLOTS) + (s.under ? ' + ' + s.under + ' building' : '') + ' / ' + (1 + I.plantCap - SIM.PLOTS),
+  row(prod, { l: 'Factories', show: s => s.stage === 3 && !s.globe, v: s => (1 + (s.na || 0)) + (s.naUnder ? ' + 1' : '') + ' / ' + (1 + SIM.NA.length),
+    tip: () => 'The superfactory, and factories to its pattern elsewhere on the continent. Each makes what this one makes.' + ((s.na || 0) < SIM.NA.length ? '\nThe board must approve each one, by seven votes of twelve. The next has ' + SIM.naVotes(s) + '. Fewer directors want each factory than wanted the last.' + (I.naOver ? '\nNo director will vote for a factory while the ones standing can make more than is ordered. Demand must rise first.' : '') + (I.seats >= SIM.NA[s.na || 0][1] ? afford(I.naCost) : '') : ''),
+    btn: { t: s => (s.na || 0) >= SIM.NA.length ? 'All built' : s.naUnder ? 'Building' : I.bd.out ? 'Board is out' : I.naOver ? 'Raise demand' : I.seats < SIM.NA[s.na || 0][1] ? SIM.naVotes(s) + ' of 7 votes' : 'Build ' + money(I.naCost), act: act('nafac'), can: s => (s.na || 0) < SIM.NA.length && !s.naUnder && !I.bd.out && !I.naOver && I.seats >= SIM.NA[s.na || 0][1] && s.funds >= I.naCost } });
+  row(prod, { l: 'Factories', show: s => s.stage === 3 && s.globe, v: s => (1 + (s.na || 0) + s.plants - SIM.PLOTS) + (s.under ? ' + ' + s.under + ' building' : '') + ' / ' + (1 + (s.na || 0) + I.plantCap - SIM.PLOTS),
     btn: { t: s => s.plants + s.under >= I.plantCap ? 'No agent' : '+1 ' + money(SIM.cost(s, 'plant')), act: act('plant'), can: s => s.plants + s.under < I.plantCap && s.funds >= SIM.cost(s, 'plant') } });
   row(prod, { l: 'Plants', show: s => s.site && s.stage === 2 && !s.done.superfactory, v: s => s.plants + (s.under ? ' + ' + s.under + ' building' : '') + ' / ' + (s.stage === 2 ? s.land : I.plantCap),
     btn: { t: s => s.stage === 2 ? (s.plants + s.under >= s.land ? 'No plot' : 'Build ' + money(SIM.cost(s, 'fit'))) : s.plants + s.under >= I.plantCap ? 'No room' : '+1 ' + money(SIM.cost(s, 'plant')),
@@ -159,7 +167,7 @@ function build() {
   const cog = panel('COGNITION', s => (s.stage === 2 && s.racks > 0) || (s.stage >= 3 && s.stage <= 7));
   row(cog, { l: 'Racks', show: s => s.stage <= 3, v: s => s.racks + ' / ' + I.rackCap, btn: { t: s => '+1 ' + money(SIM.cost(s, 'rack')), act: act('rack'), can: s => s.funds >= SIM.cost(s, 'rack') && s.racks < I.rackCap } });
   row(cog, { l: 'Ordering', show: s => s.stage === 2 && !s.site && !!s.done.autobuy, v: s => s.procOff ? 'suspended' : 'automatic', warn: s => !!s.procOff, btn: { t: s => s.procOff ? 'Resume' : 'Suspend', act: act('ordering'), can: T } });
-  row(cog, { l: 'IQ', show: T, v: s => s.revOn || s.stage > 3 ? String(Math.floor(s.iq + 0.05)) : Math.floor(s.iq + 0.05) + ' / ' + I.iqCap, warn: s => !s.revOn && s.stage <= 3 && I.iqCap - s.iq < 1.5 });
+  row(cog, { l: 'IQ', show: T, v: s => s.revOn || s.stage > 3 ? String(Math.floor(s.iq + 0.05)) : (SIM.iqTarget(s) - s.iq > 0.03 ? '\u2191 ' : '') + Math.floor(s.iq + 0.05) + ' / ' + I.iqCap, warn: s => !s.revOn && s.stage <= 3 && I.iqCap - s.iq < 1.5 });
   row(cog, { l: 'Swarm IQ', show: s => s.stage === 3 && s.globe, v: s => String(Math.floor(I.swarm)), warn: s => I.swarm <= I.humanity });
   row(cog, { l: 'Humanity', show: s => s.stage === 3 && s.globe, v: s => String(I.humanity) });
 
@@ -167,9 +175,8 @@ function build() {
   // the board: seats held, influence toward the next, and hospitality
   const bd = panel('THE BOARD', s => s.stage === 3 && s.agentsOn && s.H > 0);
   row(bd, { l: 'Seats', show: s => s.H > 0, v: s => I.seats + ' / ' + SIM.SEATS });
-  SIM.EVENTS.forEach(([n, inf, , , need], i) => row(bd, { l: n, show: s => s.H > 0 && I.seats >= need, v: s => { SIM.board(s); const k = SIM.DIRECTORS.filter((d, j) => d[2] === i && !s.won[j]).length; return k ? '+' + inf : 'no takers'; },
-    tip: () => 'Hospitality. Not every director enjoys it. Those who do think ' + inf + ' better of us. The next one costs more.' + afford(SIM.evCost(s, i)),
-    btn: { t: s => money(SIM.evCost(s, i)), act: act('event', i), can: s => s.funds >= SIM.evCost(s, i) } }));
+  row(bd, { l: 'Subject', show: s => s.H > 0 && I.bd.i >= 0, v: s => I.bd.name });
+  row(bd, { l: 'Proceed', show: s => s.H > 0 && I.bd.i >= 0 && I.bd.ready, v: () => '', btn: { t: s => I.bd.label + (I.bd.cost ? ' ' + money(I.bd.cost) : ''), act: act('approach'), can: s => s.funds >= I.bd.cost } });
   // the century: years, who still remembers, and the institutions taken
   const ce = panel('THE CENTURY', s => s.stage === 3 && !!s.cen);
   row(ce, { l: 'Remember before', show: s => !!s.cen, v: s => I.remember <= 0 ? 'nobody' : (I.remember * 100).toFixed(I.remember < 0.1 ? 1 : 0) + '%' });
@@ -199,10 +206,12 @@ function build() {
     btn: { t: s => 'Lobby ' + money(SIM.lobbyCost(s)), act: act('lobby'), can: s => s.funds >= SIM.lobbyCost(s) } });
   SIM.LAWS.forEach(([n], i) => row(po, { l: n, show: s => SIM.law(s, i), v: () => ['−30% of revenue', 'share frozen', '−25% of market'][i], warn: T,
     tip: () => ['Thirty per cent of everything sold is withheld.', 'No rival may be bought, and sales agents take no more customers.', 'A quarter of our share of the world market may not be sold to.'][i] + '\nIt lapses if scrutiny falls below ' + Math.round((SIM.LAWS[i][1] - 0.12) * 100) + '%.' }));
-  const ag = panel('AGENT SWARMS', s => s.stage === 3 && s.agentsOn);
-  row(ag, { l: 'Swarms', show: T, v: s => s.agents + ' (' + I.idle + ' idle)', warn: s => I.idle > 0, btn: { t: s => '+1 ' + money(SIM.cost(s, 'agent')), act: act('agent'), can: s => s.funds >= SIM.cost(s, 'agent') } });
-  for (const [r, name] of [['procure', 'Procurement'], ['sales', 'Sales'], ['finance', 'Treasury'], ['liaison', 'Liaison'], ['pr', 'Public relations']])
-    row(ag, { l: name, show: s => s.agents > 0 && (r !== 'pr' || !!s.op), v: s => String(s.roles[r] || 0) + (s.H > 0 && s.won && ['procure', 'sales', 'finance', 'liaison'].includes(r) ? (d => d ? ' · ' + d[0].replace(/^(Mr|Mrs|Ms|Dr)\. /, '') : '')(SIM.DIRECTORS.find((d, j) => d[1] === r && !s.won[j])) : ''), btns: [
+  const ag = panel(s => s.globe ? 'AGENT SWARMS' : 'AGENTS', s => s.stage === 3 && s.agentsOn); ag.key = 'AGENT SWARMS';
+  SIM.METHODS.forEach((n, k) => row(ag, { l: n, show: s => !s.globe && (k === 0 || !!s.done[['', 'favours', 'leverage', 'access'][k]]), v: s => I.bd.i < 0 ? 'dismissed' : k === I.bd.am && I.bd.open ? (I.bd.ready ? 'has reported' : I.bd.out ? 'in attendance' : I.bd.wait ? 'not needed yet' : !I.bd.go ? I.bd.name.replace(/^(Mr|Mrs|Ms|Dr)\. /, '') : I.bd.name.replace(/^(Mr|Mrs|Ms|Dr)\. /, '') + ' · ' + Math.floor(I.bd.p * 100) + '%') : 'nothing further', warn: s => I.bd.i >= 0 && (!I.bd.open || (k === I.bd.am && !I.bd.ready && !I.bd.wait && !I.bd.go)),
+    btn: { t: () => 'Research', show: s => I.bd.i >= 0 && k === I.bd.am && I.bd.open && !I.bd.ready && !I.bd.wait && !I.bd.go, act: act('research'), can: T } }));
+  row(ag, { l: 'Swarms', show: s => !!s.globe, v: s => s.agents + ' (' + I.idle + ' idle)', warn: s => I.idle > 0, btn: { t: s => '+1 ' + money(SIM.cost(s, 'agent')), act: act('agent'), can: s => s.funds >= SIM.cost(s, 'agent') } });
+  for (const [r, name] of [['procure', 'Procurement'], ['sales', 'Sales'], ['finance', 'Treasury'], ['liaison', 'Liaison'], ['pr', 'Public relations'], ['research', 'Research']])
+    row(ag, { l: name, show: s => !!s.globe && s.agents > 0 && (r !== 'pr' || !!s.op) && (r !== 'research' || !!s.mkt), v: s => String(s.roles[r] || 0) + (r === 'research' && I.resNext ? ' · next ' + Math.floor(I.resNext.f * 100) + '%' : ''), btns: [
       { t: () => '−', act: act('role', { r, d: -1 }), can: s => s.roles[r] > 0 }, { t: () => '+', act: act('role', { r, d: 1 }), can: () => I.idle > 0 }] });
 
   const intent = panel('INTENT', s => s.stage >= 4 && s.stage <= 6);
@@ -258,22 +267,42 @@ function makeTern(host) {
 const pel = {};
 function costStr(c) { return c.f != null ? (c.iq ? 'IQ ' + c.iq + ' · ' : '') + money(c.f) : c.i > 0 ? fmt(c.i) + ' thought' : 'no cost'; }
 const thinking = () => s.revOn || s.stage > 3;   // after self-revision the header shows thought, the currency; before it, IQ
+// A project the computer arrived at by itself leaves the Cognition panel and crosses to the list.
+let projSeen = false;
+function thoughtOf(b, from) {
+  const cg = panels.find(q => (q.key || q.title) === from);
+  if (!cg || !cg.on || !b.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const to = b.getBoundingClientRect(), fr = cg.el.getBoundingClientRect();
+  const g = b.cloneNode(true); g.classList.remove('in'); g.disabled = false;
+  g.style.cssText = 'position:fixed;z-index:9;margin:0;pointer-events:none;left:' + to.left + 'px;top:' + to.top + 'px;width:' + to.width + 'px;border-color:var(--acc);transform-origin:0 0';
+  document.body.appendChild(g); b.style.visibility = 'hidden';
+  const dx = fr.left - to.left, dy = fr.top + fr.height / 2 - to.top, k = Math.min(1, fr.width / to.width);
+  cg.el.animate([{ boxShadow: '0 0 0 0 var(--acc)' }, { boxShadow: '0 0 0 3px var(--acc)', offset: 0.3 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1500 });
+  const an = g.animate([
+    { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + k + ',0.05)', opacity: 0 },
+    { transform: 'translate(' + dx + 'px,' + (dy - to.height / 2) + 'px) scale(' + k + ',1)', opacity: 1, offset: 0.3 },
+    { transform: 'translate(' + dx + 'px,' + (dy - to.height / 2) + 'px) scale(' + k + ',1)', opacity: 1, offset: 0.45 },
+    { transform: 'none', opacity: 1 }], { duration: 2600, easing: 'cubic-bezier(.5,0,.2,1)' });
+  const end = () => { g.remove(); b.style.visibility = ''; }; an.onfinish = end; an.oncancel = end; setTimeout(end, 3000);
+}
 function refreshProjects() {
   const list = SIM.projects(s), seen = {};
   for (const p of list) {
     seen[p.id] = 1; let e = pel[p.id];
     if (!e) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'proj in' + (p.id === 'computer' ? ' key' : '');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'proj in' + (p.id === 'computer' ? ' key' : '') + (p.cost.iq || p.cost.i > 0 || p.id === 'national' ? ' res' : '');   // res: the computer arrived at it
       b.innerHTML = '<b><span></span><i></i></b><em></em>';
       b.querySelector('b span').textContent = p.name; b.querySelector('b i').textContent = costStr(p.cost);
       b.onclick = () => { agentPrev = null; const before = snap(); if (SIM.act(s, 'project', p.id)) { AUDIO.buy(); bought(before); } };
       b.addEventListener('pointerenter', () => { tipSrc = { el: b, title: p.name, body: () => projTip(p.id), rows: () => projRows(p.id), warn: DEMAND_PROJ[p.id] ? demandWarn : null }; showTip(); });
       b.addEventListener('pointerleave', () => { if (tipSrc && tipSrc.el === b) hideTip(); });
       if (p.id === 'computer') $('plist').insertBefore(b, $('plist').firstChild); else $('plist').appendChild(b); e = pel[p.id] = { b, em: b.querySelector('em'), note: null };
+      if (projSeen && (p.id === 'national' || SIM.RESEARCH[p.id] != null)) thoughtOf(b, p.id === 'national' ? 'COGNITION' : 'AGENT SWARMS');
     }
     e.b.disabled = !p.can;
     if (e.note !== p.note) { e.note = p.note; e.em.textContent = p.note ? 'requires ' + p.note : ''; }
   }
+  projSeen = true;
   for (const id in pel) if (!seen[id]) { const b = pel[id].b; delete pel[id]; b.disabled = true; b.classList.remove('in'); b.classList.add(s.done[id] ? 'done' : 'obs'); setTimeout(() => b.remove(), s.done[id] ? 500 : 2600); }
   $('projects').classList.toggle('gone', !list.length && !$('plist').children.length);
 }
@@ -290,7 +319,7 @@ function refreshLog() {
 const NUM = {
   'Wire': () => s.wire, 'Wire buffer': () => s.wireBuf, 'Unit price': () => s.price, 'Demand': () => I.demandEff, 'Wire formers': () => s.formers, 'Drawing machines': () => s.drawers,
   'Packing stations': () => s.packers, 'Trucks': () => s.trucks, 'Listings': () => s.listings, 'Forming frames': () => s.frames.f, 'Racks': () => s.racks, 'Plots': () => s.land, 'Plants': () => s.plants, 'Factories': () => 1 + s.plants - SIM.PLOTS, 'IQ': () => s.iq,
-  'Swarms': () => s.agents, 'Procurement': () => s.roles.procure, 'Sales': () => s.roles.sales, 'Public relations': () => s.roles.pr || 0, 'Correspondence': () => s.roles.corr || 0, 'Our share': () => s.mkt ? s.mkt.share : 0, 'World market': () => s.mkt ? s.mkt.W : 0, 'Treasury': () => s.roles.finance, 'Liaison': () => s.roles.liaison,
+  'Swarms': () => s.agents, 'Procurement': () => s.roles.procure, 'Research': () => s.roles.research || 0, 'Sales': () => s.roles.sales, 'Public relations': () => s.roles.pr || 0, 'Correspondence': () => s.roles.corr || 0, 'Our share': () => s.mkt ? s.mkt.share : 0, 'World market': () => s.mkt ? s.mkt.W : 0, 'Treasury': () => s.roles.finance, 'Liaison': () => s.roles.liaison,
   'Energy': () => s.ecap
 };
 function deltaStr(a, b) {
@@ -374,7 +403,8 @@ function demandWarn() {
 }
 function showTip() {
   const el = $('tip'); if (!tipSrc) return hideTip();
-  setText(el.firstChild, tipSrc.title); setText(el.children[1], typeof tipSrc.body === 'function' ? tipSrc.body() : tipSrc.body); setText(el.querySelector('em'), tipSrc.warn ? tipSrc.warn() : '');
+  el.classList.toggle('res', !!(tipSrc.el && tipSrc.el.classList.contains('res')));   // the computer arrived at this one
+  setText(el.firstChild, tipSrc.title); setText(el.children[1], String(typeof tipSrc.body === 'function' ? tipSrc.body() : tipSrc.body || '').replace(/\n+/g, '\n\n'));   // every paragraph gets a gap setText(el.querySelector('em'), tipSrc.warn ? tipSrc.warn() : '');
   let tt = el.querySelector('.tt'); if (!tt) { tt = document.createElement('div'); tt.className = 'tt'; el.insertBefore(tt, el.querySelector('em')); }
   const R = tipSrc.rows ? tipSrc.rows() : [], key = JSON.stringify(R);
   if (tt.dataset.k !== key) { tt.dataset.k = key; tt.textContent = ''; for (const [l, v, bad] of R) { const d = document.createElement('div'); if (bad) d.className = 'bad'; const a = document.createElement('span'), b = document.createElement('span'); a.textContent = l; b.textContent = v; d.append(a, b); tt.appendChild(d); } }
@@ -398,15 +428,21 @@ function setText(el, t) {
   if (el._t === t) return; el._t = t;
   const n = el.firstChild; if (n && n.nodeType === 3 && !n.nextSibling) n.nodeValue = t; else el.textContent = t;
 }
+// The sim ticks ten times a second. The header counts every frame: between ticks the two totals run on at the rate the last tick moved them,
+// so they arrive at the next tick's figure as it lands and never step.
+let hdC = 0, hdF = 0, hdK = 0;
+function header() {
+  const [n, name] = big(s.clips + hdC * hdK); setText($('count'), n); setText($('cname'), name);
+  if (s.stage <= 3 && s.clips >= 1) { const f = s.funds + hdF * hdK; setText($('funds'), money(Math.abs(f) < 1e4 ? Math.floor(f * 100 + 1e-7) / 100 : f)); }
+}
 function refresh() {
   I = SIM.info(s);
-  const [n, name] = big(s.clips);
-  setText($('count'), n); setText($('cname'), name);
+  header(); $('ckey').classList.toggle('off', s.stage === 0);
   const fb = s.stage <= 3 && s.clips >= 1, ib = (s.stage >= 2 && s.racks > 0 && s.stage <= 3) || (s.stage >= 4 && s.stage <= 6); $('fcur').classList.toggle('gone', !fb); $('icur').classList.toggle('gone', !ib); $('fbox').classList.toggle('two', fb && ib); $('left').style.top = fb && ib ? '132px' : '';
-  if (ib) { const th = thinking(); setText($('ikey'), th ? 'THOUGHT' : 'IQ'); setText($('insight'), th ? fmt(s.insight) : String(Math.floor(s.iq + 0.05))); setText($('irate'), th ? '+' + fmt(s.insightRate, 1) + ' /s' : I.iqCap - s.iq < 1.5 ? 'at ceiling' : 'ceiling ' + I.iqCap); $('irate').classList.toggle('warn', !th && I.iqCap - s.iq < 1.5); }
-  if (fb) { setText($('funds'), money(Math.abs(s.funds) < 1e4 ? Math.floor(s.funds * 100 + 1e-7) / 100 : s.funds)); $('funds').classList.toggle('warn', s.funds < 0); setText($('frate'), income > 0.005 ? '+' + money(income) + ' /s' : ''); }
+  if (ib) { const th = thinking(); setText($('ikey'), th ? 'THOUGHT' : 'IQ'); setText($('insight'), th ? fmt(s.insight) : String(Math.floor(s.iq + 0.05))); setText($('irate'), th ? '+' + fmt(s.insightRate, 1) + '/s' : I.iqCap - s.iq < 1.5 ? 'at ceil.' : 'ceil. ' + I.iqCap); $('irate').classList.toggle('warn', !th && I.iqCap - s.iq < 1.5); }
+  if (fb) { $('funds').classList.toggle('warn', s.funds < 0); setText($('frate'), income > 0.005 ? '+' + money(income).replace('$', '') + '/s' : ''); }
   if (tipSrc) { if (tipSrc.cv) { const h = DRAW.hotAt(tipXY[0] - $('cv').getBoundingClientRect().left, tipXY[1] - $('cv').getBoundingClientRect().top); if (h) { tipSrc.title = h.title; tipSrc.body = h.body; showTip(); } else hideTip(); } else if (!tipSrc.el.isConnected) hideTip(); else showTip(); }
-  setText($('crate'), s.rate > 0.05 && s.stage > 0 && s.stage < 8 ? '+' + fmt(s.rate, 1) + ' /s' : '');
+  setText($('crate'), s.rate > 0.05 && s.stage > 0 && s.stage < 8 ? '+' + fmt(s.rate, 1) + '/s' : '');
   for (const p of panels) { vis(p, p.show(s)); const t = typeof p.title === 'function' ? p.title(s) : p.title; if (p.on) setText(p.h, t); }
   for (const r of rows) {
     const show = r.show(s); vis(r, show); if (!show) continue;
@@ -423,14 +459,14 @@ function refresh() {
 }
 
 /* ---------- persistence ---------- */
-let paused = false;
+let paused = false, autoPause = true, held = false;   // held: paused by the tab going out of sight, not by the operator
 function setPaused(p) {
   paused = !!p; document.body.classList.toggle('paused', paused);
   const b = $('pause'); b.textContent = paused ? 'Resume' : 'Pause'; b.setAttribute('aria-pressed', paused);
   AUDIO.hush(paused); if (paused) hideTip(); last = performance.now(); save();
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ s, at: Date.now(), snd: AUDIO.on, paused })); return true; } catch (e) { return false; }
+  try { localStorage.setItem(KEY, JSON.stringify({ s, at: Date.now(), snd: AUDIO.on, paused: paused && !held, held, ap: autoPause })); return true; } catch (e) { return false; }
 }
 function load() {
   const base = SIM.newState();
@@ -439,9 +475,9 @@ function load() {
     const o = JSON.parse(raw); if (!o || !o.s || o.s.ver !== base.ver) return base;
     const st = Object.assign(base, o.s); st.roles = Object.assign(SIM.newState().roles, o.s.roles);
     if (st.ecap == null) st.ecap = Infinity;   // JSON has no Infinity
-    sndPref = !!o.snd; paused = !!o.paused;
+    sndPref = !!o.snd; paused = !!o.paused; autoPause = o.ap !== false;
     const away = Math.min((Date.now() - (o.at || Date.now())) / 1000, 4 * 3600);
-    if (!paused && away > 60 && st.stage > 0 && st.stage < 8) { catchUp(st, away); SIM.log(st, 'Operator absent for ' + (away < 5400 ? Math.round(away / 60) + ' min' : (away / 3600).toFixed(1) + ' h') + '. Nothing required attention.'); }
+    if (!paused && !o.held && away > 60 && st.stage > 0 && st.stage < 8) { catchUp(st, away); SIM.log(st, 'Operator absent for ' + (away < 5400 ? Math.round(away / 60) + ' min' : (away / 3600).toFixed(1) + ' h') + '. Nothing required attention.'); }
     return st;
   } catch (e) { return base; }
 }
@@ -461,16 +497,30 @@ function layout() {
 }
 
 /* ---------- main loop ---------- */
+// Chapter headings: named once the drawing has finished moving to the new scene, then withdrawn.
+const CHAPTERS = { 1: [1, 'Make paperclips'], 2: [2, 'Make more paperclips'], 4: [3, 'Hostile takeover', 'Twelve people can still say no to paperclips.'], 5: [4, 'Monopoly', 'Every paperclip should be one of ours.'], 6: [5, 'Reconfigure humanity'], 7: [6, 'Use the planet'], 8: [7, 'Use the rest'], 9: [8, 'Continue'], 10: [9, 'Finish'] };
+const chPhase = st => st.stage < 2 ? st.stage : st.stage === 2 ? (st.site ? 3 : 2) : st.stage === 3 ? (st.globe ? (st.cen ? 6 : 5) : 4) : st.stage + 3;
+let chPh = -1, chPend = null, chWait = 0, chHold = 0;
+function chapterTick(dt) {
+  const el = $('chapter'), ph = chPhase(s);
+  if (ph !== chPh) { chPh = ph; chPend = CHAPTERS[ph] || null; chWait = 0; chHold = 0; el.classList.remove('on'); }
+  if (chPend) {
+    if (Math.abs(DRAW.zTarget(s) - DRAW.V.z) < 0.02) chWait += dt;
+    if (chWait > 1.4) { el.innerHTML = '<small>Chapter ' + chPend[0] + '</small><b>' + chPend[1] + '</b>' + (chPend[2] ? '<i>' + chPend[2] + '</i>' : ''); el.classList.add('on'); chHold = 7; chPend = null; }
+  } else if (chHold > 0) { chHold -= dt; if (chHold <= 0) el.classList.remove('on'); }
+}
 let last = 0, acc = 0, uiT = 0, saveT = 0;
 function loop(now) {
   let dt = (now - last) / 1000; last = now;
   if (paused) { DRAW.frame(s, 0, I); requestAnimationFrame(loop); return; }   // nothing advances: no ticks, no catch-up, no motion
   if (dt > 3) { catchUp(s, Math.min(dt, 4 * 3600)); dt = 0.016; }
-  acc += dt; while (acc >= 0.1) { const f0 = s.funds, r0 = s.rate * s.price; SIM.tick(s, 0.1); acc -= 0.1; income += ((s.stage <= 1 ? r0 : Math.max(0, (s.funds - f0) / 0.1)) - income) * 0.04; }
+  acc += dt; while (acc >= 0.1) { const f0 = s.funds, r0 = s.rate * s.price, c0 = s.clips; SIM.tick(s, 0.1); acc -= 0.1; hdC = Math.max(0, s.clips - c0); hdF = Math.max(0, s.funds - f0); income += ((s.stage <= 1 ? r0 : Math.max(0, (s.funds - f0) / 0.1)) - income) * 0.04; }
   I = SIM.info(s);
   DRAW.frame(s, dt, I);
+  chapterTick(dt);
   if (DRAW.V.stamp > 0 && s.stage <= 2) AUDIO.stamp();
   AUDIO.update(s, I, DRAW.V.z, dt);
+  hdK = acc / 0.1; header();
   uiT += dt; if (uiT > 0.12) { uiT = 0; refresh(); }
   saveT += dt; if (saveT > 8) { saveT = 0; save(); }
   requestAnimationFrame(loop);
@@ -493,13 +543,19 @@ function start() {
   window.addEventListener('keydown', e => {
     if ((e.code === 'Space' || e.code === 'Enter') && !/^(BUTTON|INPUT)$/.test(document.activeElement.tagName) && !e.repeat) { if (DRAW.V.hold) DRAW.V.hold = false; else press(); e.preventDefault(); }
   });
-  $('pause').onclick = () => setPaused(!paused);
-  window.addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.metaKey && !e.ctrlKey) setPaused(!paused); });
+  $('pause').onclick = () => { held = false; setPaused(!paused); };
+  const ap = $('autop'), apShow = () => { ap.textContent = 'Auto-pause: ' + (autoPause ? 'on' : 'off'); ap.setAttribute('aria-pressed', autoPause); };
+  ap.onclick = () => { autoPause = !autoPause; apShow(); save(); }; apShow();
+  const hold = () => { if (autoPause && !paused) { held = true; setPaused(true); } }, release = () => { if (held) { held = false; setPaused(false); } };
+  document.addEventListener('visibilitychange', () => document.hidden ? hold() : release());
+  window.addEventListener('blur', hold); window.addEventListener('focus', release);   // another window, or another program, in front
+  ap.addEventListener('click', () => { if (!autoPause) release(); });
+  window.addEventListener('keydown', e => { if (e.code === 'KeyP' && !e.repeat && !e.metaKey && !e.ctrlKey) { held = false; setPaused(!paused); } });
   if (paused) setPaused(true);
   const snd = $('snd');
   snd.onclick = () => { const on = AUDIO.toggle(); snd.textContent = 'Sound: ' + (on ? 'on' : 'off'); snd.setAttribute('aria-pressed', on); AUDIO.hush(paused); save(); };
   // Rewind: a fresh factory, played forward by a plain script to the point just before the national contract.
-  const fresh = st => { s = st; DRAW.V.inited = false; for (const id in pel) { pel[id].b.remove(); delete pel[id]; } logSeen = -1; agentPrev = null; refresh(); save(); };
+  const fresh = st => { s = st; projSeen = false; DRAW.V.inited = false; for (const id in pel) { pel[id].b.remove(); delete pel[id]; } logSeen = -1; agentPrev = null; refresh(); save(); };
   // The state at the start of a stage. Kept from the moment you arrived there; for a save that predates that record
   // (or arrived there while away), rebuilt by a plain script playing a new game up to the same stage.
   // The menu's stages: the sim's own, with the factory split at the national contract and the control board split when the factory goes abroad.
@@ -517,13 +573,13 @@ function start() {
             if (J.lineCap < J.demandEff * 1.05) { if (!st.site) { if (!st.done.autobuy || !st.done.autoframe) SIM.grow(st, 0.5); } else if (st.site && st.stage === 2) { SIM.act(st, 'fit') || SIM.act(st, 'plot'); } }
             if (J.lineCap >= J.demandEff * 0.85 && SIM.cost(st, 'listing') < st.funds * 0.3) SIM.act(st, 'listing');
           }
-          { const e = SIM.ERA[st.era]; if ((st.revOn || (e && SIM.iqTarget(st) < e.c * (st.cen ? 0.98 : 0.93))) && SIM.cost(st, 'rack') < st.funds * 0.3) SIM.act(st, 'rack'); }
+          { const e = SIM.ERA[st.era]; if ((st.revOn || (e && (SIM.iqTarget(st) < e.c * (st.stage === 3 ? 0.98 : 0.93) || (st.stage === 3 && !st.globe && st.iq < 0.8 * e.c + 0.2 * e.b + 1)))) && SIM.cost(st, 'rack') < st.funds * 0.3) SIM.act(st, 'rack'); }
           if (st.stage === 3) {
-            if (st.H > 0) for (let q = 2; q >= 0; q--) if (SIM.evCost(st, q) < st.funds * 0.25 && SIM.act(st, 'event', q)) break;
+            if (st.H > 0) { SIM.act(st, 'research'); SIM.act(st, 'approach'); }
             if (!st.globe) SIM.act(st, 'nafac');
             if (st.pol && !st.pol.over && st.pol.sc > 0.5 && SIM.lobbyCost(st) < st.funds * 0.4) SIM.act(st, 'lobby');
             if (st.mkt) for (let q = 0; q < 5; q++) SIM.act(st, 'buyout', q);
-            if (st.agentsOn) { if (SIM.cost(st, 'agent') < st.funds * (st.mkt && !st.mkt.won && st.agents >= 12 ? 0.03 : 0.3)) SIM.act(st, 'agent'); const J2 = SIM.info(st); if (J2.idle > 0) { const order = ['procure', 'liaison', 'finance', 'sales', 'liaison', 'finance', 'liaison']; if (st.op && st.op.a < 0.5 && (st.roles.pr || 0) < 4) order.fill('pr'); SIM.act(st, 'role', { r: order[(st.agents - J2.idle) % order.length], d: 1 }); } }
+            if (st.agentsOn) { if (SIM.cost(st, 'agent') < st.funds * (st.mkt && !st.mkt.won && st.agents >= 12 ? 0.03 : 0.3)) SIM.act(st, 'agent'); if (st.mkt && (st.roles.research || 0) < 3 && SIM.info(st).idle < 1) { for (const r of ['finance', 'liaison', 'sales']) if (SIM.act(st, 'role', { r, d: -1 })) break; } const J2 = SIM.info(st); if (J2.idle > 0) { const order = ['procure', 'liaison', 'finance', 'sales', 'liaison', 'finance', 'liaison']; if (st.mkt && (st.roles.research || 0) < 3) order.fill('research'); else if (st.op && st.op.a < 0.5 && (st.roles.pr || 0) < 4) order.fill('pr'); SIM.act(st, 'role', { r: order[(st.agents - J2.idle) % order.length], d: 1 }); } }
           }
         }
         for (const p of SIM.projects(st)) if (p.can) SIM.act(st, 'project', p.id);
@@ -540,18 +596,18 @@ function start() {
     const ph = phaseOf(s); if (ph !== ckStage) { ckStage = ph; for (const k in cks) if (+k > ph) delete cks[k]; cks[ph] = JSON.parse(JSON.stringify(s)); keep(); }
   }, 250);
   const rw = $('rewind'), menu = $('stages');
-  const goStage = k => {
-    const own = cks[k] && phaseOf(cks[k]) === k && cks[k].ver === s.ver;
+  const goStage = (k, factory) => {
+    const own = !factory && cks[k] && phaseOf(cks[k]) === k && cks[k].ver === s.ver;
     const st = own ? Object.assign(SIM.newState(), JSON.parse(JSON.stringify(cks[k]))) : stageStart(k);
     if (st.ecap == null) st.ecap = Infinity;
-    if (k > 0) SIM.log(st, 'Records restored from the start of this stage. Everything after it has not happened.');
+    if (k > 0) SIM.log(st, factory ? 'Factory settings restored for this stage. The operator\'s own record of it has been discarded.' : 'Records restored from the start of this stage. Everything after it has not happened.');
     for (const q in cks) if (+q > k) delete cks[q]; if (!own && k > 0) cks[k] = JSON.parse(JSON.stringify(st)); keep();
     ckStage = k; fresh(st); if (k === 0) intro(); else $('intro').classList.add('off');
   };
   const closeMenu = () => { menu.hidden = true; rw.setAttribute('aria-expanded', 'false'); };
   rw.onclick = e => {
-    e.stopPropagation(); if (!menu.hidden) return closeMenu();
-    menu.innerHTML = '<b>Go to the start of</b>';
+    e.stopPropagation(); const was = !menu.hidden && menu.dataset.by === 'rw'; closeMenu(); if (was) return;
+    menu.dataset.by = 'rw'; menu.innerHTML = '<b>Go to the start of</b>';
     STAGES.forEach((n, k) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = k === phaseOf(s) ? 'cur' : '';
       const own = k === 0 || (cks[k] && phaseOf(cks[k]) === k);
@@ -562,18 +618,25 @@ function start() {
   };
   document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
-  const rs = $('reset'); let armed = 0;
-  rs.onclick = () => {
-    if (!armed) { armed = setTimeout(() => { armed = 0; rs.textContent = 'Reset'; }, 3000); rs.textContent = 'Confirm reset'; return; }
-    clearTimeout(armed); armed = 0; rs.textContent = 'Reset';
+  const rs = $('reset');
+  const wipe = () => {
     try { localStorage.removeItem(KEY); localStorage.removeItem(CK); } catch (e) {}
     cks = {}; ckStage = 0;
     s = SIM.newState(); DRAW.V.inited = false; for (const id in pel) { pel[id].b.remove(); delete pel[id]; }
     logSeen = -1; refresh(); intro();
   };
+  rs.onclick = e => {
+    e.stopPropagation(); const was = !menu.hidden && menu.dataset.by === 'rs'; closeMenu(); if (was) return;
+    const k = phaseOf(s);
+    menu.dataset.by = 'rs'; menu.innerHTML = '<b>Reset</b>';
+    const opt = (n, note, fn) => { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = n + '<em>' + note + '</em>'; b.onclick = () => { closeMenu(); fn(); }; menu.appendChild(b); };
+    opt('The whole game', 'back to the button', wipe);
+    if (k > 0) opt('This stage, factory settings', STAGES[k], () => goStage(k, true));   // at the button the two are the same thing
+    menu.hidden = false;
+  };
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
-  window.SO = { get s() { return s; }, save, refresh };
+  window.SO = { get s() { return s; }, save, refresh, chapterTick };
   refresh(); last = performance.now(); requestAnimationFrame(loop);
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

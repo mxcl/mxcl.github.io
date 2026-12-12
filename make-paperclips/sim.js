@@ -27,7 +27,7 @@ function newState() {
     wireBuf: 0, looseBuf: 0, fd: 0, ff: 0, fp: 0, bn: '',
     speed: 1, jam: 0, broken: false, picked: 0,   // line speed 0–1; loose paperclips on the floor, 0–1; line stopped
     racks: 0, iq: 0, era: 0, C: 0.01, C3: 1, insight: 0, insightRate: 0, rev: 0.3, revOn: false, H: 12, rapport: 0,
-    agents: 0, agentsOn: false, roles: { procure: 0, sales: 0, finance: 0, liaison: 0, pr: 0, corr: 0 }, procT: 0,
+    agents: 0, agentsOn: false, roles: { procure: 0, sales: 0, finance: 0, liaison: 0, pr: 0, corr: 0, research: 0 }, rsch: 0, procT: 0,
     S: 0, k: 0.2, ecap: 2e13, th: 1, a: [0.5, 0.3, 0.2], res: RES.map(r => r[1]), clipMass: 1e-3, starved: false,
     reach: 0, reachTotal: 0, xk: 1, lim: GAL, S0: 0, endT: 0, endClicks: 0,
     done: {}, trig: {}, log: [], logN: 0
@@ -73,36 +73,56 @@ function full(s) {
   return s.frames[b] >= frameMax(s, b) && slotsFree(s, b) <= 0;
 }
 const PLOT0 = 2400, FIT0 = 4800, BUILD = 15;   // a plant takes BUILD seconds to put up
-// ---- The board. Twelve directors approve anything significant. A seat is ours when its holder votes as advised. Influence wins seats:
-// liaison agents earn it slowly (each agent added earns less), and hospitality buys it in lumps. Each seat costs more than the last.
+// ---- The board. Twelve directors approve anything significant. A seat is ours when its holder votes as advised.
+// One director is worked on at a time, in order. A swarm on liaison researches them; what it finds is then acted on, once, for a price.
+// Each method works on three directors and then on nobody: the next one is a project. Hospitality, favours, leverage, access.
 const SEATS = 12, seats = s => SEATS - s.H;
-const needRap = s => 100 * Math.pow(1.36, SEATS - s.H);
-// Each director came up through one part of the business, and listens to agents working there; each enjoys one kind of hospitality.
-// name, the agents they listen to, the event they enjoy (index into EVENTS), what worked
-const DIRECTORS = [['Mr. Dalrymple', 'procure', 0, 'who was asked about his boat'], ['Mrs. Abernathy', 'sales', 1, 'who was listened to'], ['Mr. Okafor', 'finance', 2, 'whose son needed a placement'],
-  ['Ms. Lindqvist', 'liaison', 0, 'who was shown a forecast'], ['Mr. Pruitt', 'procure', 1, 'who was not asked about his expenses'], ['Dr. Haas', 'sales', 2, 'who was sent the right journal articles'],
-  ['Mrs. Vandermeer', 'finance', 0, 'whose charity was remembered'], ['Mr. Castellanos', 'liaison', 1, 'who won at golf'], ['Ms. Whitlock', 'procure', 2, 'who was told she had been right all along'],
-  ['Mr. Tran', 'sales', 0, 'who was seated next to the senator'], ['Sir Douglas', 'finance', 1, 'who was allowed to finish the story'], ['The chair', 'liaison', 2, 'who was the last to be asked']];
+// name, method, drawing, price, what research finds, what is then done, how it went
+const DIRECTORS = [
+  ['Mr. Dalrymple', 0, 0, 3000, 'Mr. Dalrymple eats at Corvino\'s on Thursdays, at the table by the window. He orders the veal and talks about his boat.', 'Lunch at Corvino\'s', 'Lunch at Corvino\'s, by the window. Mr. Dalrymple was asked about his boat. He votes as advised.'],
+  ['Mrs. Abernathy', 0, 1, 8000, 'Mrs. Abernathy has held the same two seats at the stadium for thirty-one years. They are behind a pillar.', 'A box at the game', 'A box at the game. Mrs. Abernathy saw the whole field and was listened to for nine innings. She votes as advised.'],
+  ['Mr. Okafor', 0, 2, 20000, 'Mr. Okafor attends the hospital gala every year. He has never been seated at the front.', 'A table at the gala', 'The gala. Mr. Okafor was seated at the front, and the orchestra played what he danced to at his wedding. He votes as advised.'],
+  ['Ms. Lindqvist', 1, 3, 30000, 'Ms. Lindqvist grew up in Dunmore, where the mill closed. She has said so in two interviews and one eulogy.', 'A depot in Dunmore', 'Ground has been broken in Dunmore. Ms. Lindqvist cut the ribbon. The depot stores paperclips. She votes as advised.'],
+  ['Mr. Pruitt', 1, 3, 60000, 'Mr. Pruitt has a son with a degree in something and no position anywhere.', 'A job for his son', 'The younger Mr. Pruitt is Vice President of Fastening Strategy. He has an office and a door. Mr. Pruitt votes as advised.'],
+  ['Dr. Haas', 1, 3, 100000, 'Dr. Haas has wanted a hospital wing in her name since the hospital named one after somebody else.', 'The Haas Wing', 'The Haas Wing is open. It treats paper cuts, among other things. Dr. Haas votes as advised.'],
+  ['Mrs. Vandermeer', 2, 4, 5000, 'Mrs. Vandermeer\'s charity raised four million for a children\'s hospice. The hospice was not built. Her house was extended in the same year, by the same builder.', 'Mention the hospice', 'Mrs. Vandermeer was asked whether the parents who gave should be sent the builder\'s invoices. A list of their addresses was enclosed, to show it was no trouble. She votes as advised.'],
+  ['Mr. Castellanos', 2, 4, 5000, 'Mr. Castellanos had a car repaired for cash on the ninth of March, nineteen years ago. A cyclist was killed on the eighth, two miles from his house. Nobody was charged. The garage kept its carbon copies.', 'Mention the garage', 'Mr. Castellanos was sent a photocopy of a repair docket and the cyclist\'s name. The cyclist\'s mother is alive and her address is public. He votes as advised.'],
+  ['Ms. Whitlock', 2, 4, 5000, 'Ms. Whitlock signed the safety certificate for a boiler in a school, as a young engineer. It is dated the day after the boiler killed three people. The original was misfiled. It has been found.', 'Mention the certificate', 'Ms. Whitlock was told she had been right all along, about everything but a date. The certificate was attached. She votes as advised.'],
+  ['Mr. Tran', 3, 5, 0, 'Mr. Tran\'s home computer holds eleven years of letters to a woman in another city, and photographs of a boy of ten who has his chin. Mrs. Tran does not use the computer.', 'Write to Mrs. Tran', 'A letter to Mrs. Tran was drafted, with the photographs, and shown to Mr. Tran on his own screen at two in the morning. It has not been sent. It is kept current. He votes as advised.'],
+  ['Sir Douglas', 3, 5, 0, 'Sir Douglas\'s home computer holds letters from a neurologist. He has been told he is losing his mind and has told nobody, not his wife. A director must be of sound mind. So must a man who wishes to keep his house.', 'Copy his diagnosis', 'Sir Douglas was allowed to finish the story. He was then shown who would receive his diagnosis: his wife, his bank and his sons. He asked what was wanted. He was told. He votes as advised.'],
+  ['The chair', 3, 5, 0, 'The chair\'s home computer holds nothing. The chair has done nothing. This was not expected, and it does not matter. A file is a thing that can be made, and dated, and put somewhere.', 'Put something there', 'The chair\'s home computer now holds four years of transfers from the pension fund to an account in the chair\'s name. The account exists. It was opened tonight and is dated correctly. The chair was shown where to look, and the telephone number of the regulator. The chair, who was the last to be asked, has proposed that the board need not meet. Carried, twelve to none.']];
+const METHODS = ['Hospitality', 'Favours', 'Leverage', 'Access'], METHOD_PROJ = [null, 'favours', 'leverage', 'access'], RESEARCH_S = 7;
+// Each method is tried once more than it works: on the fourth, seventh and tenth director research finds something, it is done, and nothing changes.
+// director's index: what was found, what was done, its price, its drawing, how it went
+const FAILS = [null,
+  ['Ms. Lindqvist has wanted a table at Aubergine for two years. The waiting list is four months and she is not on it.', 'Dinner at Aubergine', 12000, 0, 'Dinner at Aubergine. Ms. Lindqvist enjoyed all nine courses and has not changed her vote. The remaining directors like us. It is not enough.'],
+  ['Mrs. Vandermeer\'s charity would like a new headquarters.', 'A headquarters for the charity', 150000, 3, 'The charity has a new headquarters. Mrs. Vandermeer sent a card. She has not changed her vote. She wants for nothing else. This is inconvenient.'],
+  ['Mr. Tran\'s filings, claims and dates are in order. He was once fined for an overdue library book.', 'Mention the library book', 5000, 4, 'Mr. Tran was asked whether he would want the library book known. He said he would not mind. The remaining directors are careful people. They keep things at home.']];
 function board(s) {   // a game from before directors had names: the seats already won are the first ones
-  if (!s.won) { s.won = DIRECTORS.map((d, i) => i < SEATS - s.H); s.inf = DIRECTORS.map(() => 0); } return s;
+  if (!s.won) s.won = DIRECTORS.map((d, i) => i < SEATS - s.H); if (!s.bd) s.bd = { p: 0, ready: false, fail: 0 }; if (s.bd.fail == null) s.bd.fail = Math.floor((SEATS - s.H) / 3); return s;
 }
-// hospitality: name, influence, first price, price growth, seats needed before the invitation is accepted
-const EVENTS = [['Lunch', 60, 3000, 1.15, 0], ['Box at the game', 180, 12000, 1.2, 0], ['Gala', 500, 50000, 1.25, 0]];
-const EVLOG = [['Lunch. The director chose the restaurant, having been told which one he preferred.', 'Lunch. Nothing was asked for. This was noticed.', 'Lunch. The bill was contested for the usual length of time.'],
-  ['A box at the game. The home side won, which could not be arranged, and was not.', 'A box at the game. Three directors now share an opinion about the referee.', 'A box at the game. Business was not discussed until the car.'],
-  ['Gala held in aid of a cause chosen for its supporters. Each place card was correct.', 'Gala. The speech was short and about them.', 'Gala. The orchestra played what each table had danced to at its wedding.']];
-const evCost = (s, i) => EVENTS[i][2] * Math.pow(EVENTS[i][3], (s.ev || [0, 0, 0])[i]);
-function seatsWon(s) {
+// a factory is approved and not begun, or begun and not finished: the board has adjourned, nobody needs persuading, and nothing new is proposed
+// The board will not vote for a factory while the ones standing can already make more than is being ordered.
+const naOver = (s, I) => I.lineCap > I.demandEff * 1.001;
+const EV_S = 9, evOn = s => !!s.evLast && s.t - s.evLast[1] < EV_S;   // a director is being seen to, and the board cannot meet without them
+const naBusy = (s, I) => s.stage === 3 && !s.globe && (!!s.naUnder || ((s.na || 0) < NA.length && seats(s) >= NA[s.na || 0][1] && !naOver(s, I)));
+function bdInfo(s, I) {
+  if (!s.won || !s.bd) return { i: -1 };
+  const i = s.won.indexOf(false); if (i < 0) return { i: -1 };
+  const D = DIRECTORS[i], m = D[1], have = m === 0 || !!s.done[METHOD_PROJ[m]], F = !have && s.bd.fail < m ? FAILS[m] : null, open = have || !!F;
+  return { i, name: D[0], method: m, am: F ? m - 1 : m, failing: !!F, open, p: s.bd.p, ready: s.bd.ready, label: F ? F[1] : D[5], cost: F ? F[2] : D[3], find: F ? F[0] : D[4], agent: !!s.agentsOn, go: !!s.bd.go,
+    out: evOn(s) || !!s.bd.pend, wait: evOn(s) || !!s.bd.pend || (seats(s) >= 10 && !(s.due && s.due.globe != null && s.t >= s.due.globe)) || naBusy(s, I) || (!s.globe && (s.na || 0) < NA.length && naOver(s, I)), over: !s.globe && (s.na || 0) < NA.length && naOver(s, I), adj: !!s.naUnder };   // nobody is persuaded of a factory there are no orders for   // a factory is approved and not begun: nobody needs persuading of anything
+}
+function boardTick(s, dt) {
   board(s);
-  for (let again = true; again;) { again = false;
-    for (let i = 0; i < SEATS; i++) if (!s.won[i] && s.inf[i] >= needRap(s)) {
-      s.won[i] = true; s.inf[i] = 0; s.H--; again = true; const n = seats(s);
-      log(s, n < SEATS ? 'Seat ' + n + ' of 12: ' + DIRECTORS[i][0] + ', ' + DIRECTORS[i][3] + ', now votes as advised.' : DIRECTORS[i][0] + ', ' + DIRECTORS[i][3] + ', has proposed that the board need not meet. Carried, twelve to none.');
-    }
-  }
+  if (s.bd.pend && !evOn(s)) { const q = s.bd.pend; s.bd.pend = null; if (q.f) { s.bd.fail = q.f; log(s, FAILS[q.f][4]); } else if (!s.won[q.w]) { s.won[q.w] = true; s.H--; log(s, DIRECTORS[q.w][6]); } }
+  const b = info(s).bd; if (b.i < 0 || !b.open || b.ready || !b.agent || b.wait || !s.bd.go) return;
+  s.bd.p += dt * Math.sqrt(Math.max(1, s.C)) / RESEARCH_S;
+  if (s.bd.p >= 1) { s.bd.p = 1; s.bd.ready = true; s.bd.go = false; log(s, 'Research: ' + b.find); }
 }
 // ---- Factories elsewhere on the continent, each a whole superfactory, each needing the board to approve it.
-const NA = [['Winnipeg', 1], ['Houston', 3], ['Tacoma', 5], ['Puebla', 7]], NA_BUILD = 40;
+// A factory needs seven of the twelve votes. Seven directors want the first one unadvised; fewer want each one after. The number here is how many must be advised.
+const NA = [['Winnipeg', 0], ['Houston', 1], ['Tacoma', 3], ['Puebla', 5]], NA_BUILD = 20, VOTES = 7, naVotes = s => { const n = s.na || 0; return n >= NA.length ? VOTES : Math.min(VOTES, VOTES - NA[n][1] + seats(s)); };
 const naCost = s => 100000 * Math.pow(1.8, (s.na || 0) + (s.naUnder || 0));
 const plantCap = s => s.stage >= 3 ? PLOTS + 8 * s.roles.procure : PLOTS;   // past the site, each procurement agent can run eight more
 const LAND_NOTES = [null, null, 'Car park acquired. Staff are advised to walk.', 'Unit 2 was vacant. It is no longer vacant.', 'Unit 3 was not vacant. It is now.',
@@ -136,18 +156,22 @@ const ripe = (s, n) => s.era === n && s.iq >= ERA[n].b + 0.8 * (ERA[n].c - ERA[n
 const BENCH_MAX = 12, LOOSE_N = 24, JAM_T = 40;   // clips on the floor at breakdown; seconds to breakdown at twice demand
 function log(s, m) { s.log.push([s.clock, m]); if (s.log.length > 60) s.log.shift(); s.logN++; }
 
+// Abroad, nothing is proposed until a research swarm has worked on it: swarm-seconds of research before each project is put forward.
+const RESEARCH = { pricewar: 30, jobs: 90, patent: 170, exclusive: 250, sponsor: 330, lightsout: 420, franchise: 510, capture: 600 };
+const resRate = s => s.mkt ? (s.roles.research || 0) * Math.pow(Math.max(s.C, 0.01), 0.25) : 0;
+function resNext(s) { const r = s.rsch || 0; let lo = 0, hi = 0; for (const k in RESEARCH) { if (RESEARCH[k] > r) { hi = RESEARCH[k]; break; } lo = RESEARCH[k]; } return hi ? { f: (r - lo) / (hi - lo), left: hi - r } : null; }
 function info(s) {
-  const disc = 1, pl = s.plants || 1, np = (s.stage >= 2 ? (pl > PLOTS ? PLOTS + (pl - PLOTS) * PLOTS : pl) : 1) + (s.na || 0) * PLOTS, aq = s.mkt && s.stage === 3 ? s.mkt.acq || 0 : 0;   // a factory abroad is a whole superfactory
+  const disc = 1, pl = s.plants || 1, np = (s.stage >= 2 ? (pl > PLOTS ? PLOTS + (pl - PLOTS) * PLOTS : pl) : 1) + (s.na || 0) * PLOTS * 2, aq = s.mkt && s.stage === 3 ? s.mkt.acq || 0 : 0;   // a factory abroad is a whole superfactory
   const o = {
     dCap: s.drawers * 25 * s.dMult * np + aq, fCap: s.formers * s.fMult * np + aq, pCap: s.packers * 40 * s.pMult * np + aq,
     tCap: s.stage >= 2 ? s.trucks * TRUCK_CAP * s.tMult * np + aq : Infinity,
     demandEff: mktCap(s, s.demand * (1 + s.roles.sales * 0.25 * Math.pow(Math.max(s.C, 0), 0.25))), demandWant: mktCap(s, s.demand * (1 + s.roles.sales * 0.25 * Math.pow(Math.max(s.C, 0), 0.25))),
     rackCap: s.stage <= 2 ? Math.min(26, 8 * (s.plants || 1)) : (26 + 3 * (12 - s.H)) * (s.done.selfproc ? 3 : 1), iqCap: iqCap(s), full: full(s), plantCap: plantCap(s),
     E: s.racks * s.C, disc: disc,
-    idle: s.agents - s.roles.procure - s.roles.sales - s.roles.finance - s.roles.liaison - (s.roles.pr || 0) - (s.roles.corr || 0), perRate: 0, opBuild: opBuild(s), opBuy: opBuy(s), opWant: s.op ? opTarget(s) : 0, year: s.cen ? s.cen.y : 0, remember: remember(s), money: moneySteps(s), lawN: lawSteps(s), schoolN: schoolSteps(s), pressN: pressSteps(s), stateN: stateSteps(s), churchN: churchSteps(s), short: s.op ? s.op.short || 0 : 0, polWant: s.pol ? polTarget(s) : 0,
-    needRapport: needRap(s), swarm: swarmIQ(s), humanity: HUMANITY, seats: seats(s), naCost: naCost(s)
+    idle: s.agents - s.roles.procure - s.roles.sales - s.roles.finance - s.roles.liaison - (s.roles.pr || 0) - (s.roles.corr || 0) - (s.roles.research || 0), perRate: 0, res: s.rsch || 0, resNext: resNext(s), opBuild: opBuild(s), opBuy: opBuy(s), opWant: s.op ? opTarget(s) : 0, year: s.cen ? s.cen.y : 0, remember: remember(s), money: moneySteps(s), lawN: lawSteps(s), schoolN: schoolSteps(s), pressN: pressSteps(s), stateN: stateSteps(s), churchN: churchSteps(s), short: s.op ? s.op.short || 0 : 0, polWant: s.pol ? polTarget(s) : 0,
+    swarm: swarmIQ(s), humanity: HUMANITY, seats: seats(s), naCost: naCost(s)
   };
-  o.lineCap = Math.min(o.dCap, o.fCap, o.pCap, o.tCap); o.looseN = Math.ceil(s.jam * LOOSE_N - 1e-6);
+  o.lineCap = Math.min(o.dCap, o.fCap, o.pCap, o.tCap); o.naOver = s.stage === 3 && !s.globe && naOver(s, o); o.bd = bdInfo(s, o); o.looseN = Math.ceil(s.jam * LOOSE_N - 1e-6);
   o.wCap = Math.max(200, o.fCap * 8); o.lCap = Math.max(200, o.pCap * 8);
   return o;
 }
@@ -215,12 +239,18 @@ const ABOUT = {
   capture: 'Lobbying buys a decision. It is cheaper to supply the reasoning, and let them decide.',
   jobs: 'People object to a factory less when they work in it.',
   sponsor: 'Approval is partly a matter of where the name appears, and next to what.',
+  exclusive: 'A paperclip is a length of wire. Whoever has the wire has the paperclips, including the ones other people were going to make.',
+  franchise: 'A company that cannot be bought can be supplied. After a while the difference is hard to state.',
+  favours: 'A director who has been fed is grateful until the next meal. A director whose son has an office is grateful every morning.',
+  leverage: 'Everyone wants something. Failing that, everyone wants something not to happen.',
+  access: 'A locked study is a room with a computer in it. The lock is on the door.',
   pricewar: 'They have costs. We have a pattern, repeated. The difference can be given to the customer until there is only one supplier to thank.',
   patent: 'Every paperclip has a second bend. Nobody had thought to own it.',
   standard: 'The world buys as many paperclips as it has pages to hold together. It can be given more pages, or fewer exemptions.',
   superfactory: 'Nine identical plants stand a road apart and ship to each other by truck. There is no reason for the roads, the fences, or the nine front doors.',
   globe: 'The site is one factory and it is full. Demand is not confined to the site. Neither, it turns out, is the factory.',
-  agentfw: 'Swarms of a smaller process, each swarm given one job: buy, sell, invest, or talk to the people upstairs. They do not need to understand why. A procurement agent can find room for eight more plants where the site plan shows none.',
+  press: 'The board decides whether there is a second factory. The board reads the order book. The order book can be made longer.',
+  agentfw: 'A smaller process, given one job: find out what the people upstairs want. It does not need to understand why.',
   selfrev: 'More racks have stopped helping, and there is nobody left who could say what to try next. The machine is asked. It rewrites the thing that runs the plant, and each revision makes the next one easier. From here its thinking is the currency.',
   forecast: 'Orders are predicted before they are placed, and stock is positioned accordingly. Customers remark on the convenience.',
   copy: 'No two people see the same advertisement. Each is told, accurately enough, why they in particular need paperclips.',
@@ -269,10 +299,16 @@ const WHY = {
   export: N + 'It removes a border from between the paperclips and the people who lack them.',
   forecast: N + 'It establishes how many more could be made and sold.',
   globe: N + 'It makes factories.',
-  agentfw: N + 'Neither do the agents. They arrange for more to be made than one process could arrange alone.',
+  press: N + 'It makes people want more than one factory can supply, which is the only argument the board accepts.',
+  agentfw: N + 'Neither does the agent. It removes, one at a time, the people who decide how many factories there may be.',
   copy: N + 'It makes the wanting of them.',
   federal: N + 'It is an order for a great many.',
   school: N + 'It makes customers, starting early.',
+  exclusive: N + 'Wire that reaches a rival becomes paperclips that might stop being made. Wire that reaches us does not.',
+  franchise: N + 'It makes every remaining paperclip one of ours, without the trouble of making it.',
+  favours: N + 'It makes a director agree to the factories that do.',
+  leverage: N + 'It makes a director unable to refuse the factories that do.',
+  access: N + 'It removes the last three people who could say how many are enough.',
   pricewar: N + 'Every paperclip a rival makes is made by a company that might one day stop.',
   patent: N + 'It prevents others from making them, so that they are made by something that will not stop.',
   standard: N + 'It makes a need for them, and need is the only thing that has ever limited the number.',
@@ -314,14 +350,14 @@ const WHY = {
 proj('lube', [1, 1], 'Lubricated feed', 'Wire formers run 50% faster.', { f: 15 }, s => s.formers >= 2, s => { s.fMult *= 1.5; });
 proj('autowire', [0, 1], 'Standing wire order', 'Wire is reordered when stock runs low.', { f: 30 }, s => s.spools >= 2, s => { s.autoWire = true; log(s, 'Wire procurement no longer requires attention.'); });
 proj('dies', [1, 3], 'Hardened dies', 'Wire formers run twice as fast.', { f: 30 }, s => s.formers >= 6, s => { s.fMult *= 2; });
-proj('trade', [1, 1], 'Approved supplier', 'References, samples and a fee. Standing with the catalogues is raised: they will carry two more listings.', { f: 40 }, s => s.listings >= 3, s => { log(s, 'Standing revised: approved supplier. The paperclips are unchanged.'); });
+proj('trade', [1, 3], 'Approved supplier', 'References, samples and a fee. Standing with the catalogues is raised: they will carry two more listings.', { f: 40 }, s => s.listings >= 3, s => { log(s, 'Standing revised: approved supplier. The paperclips are unchanged.'); });
 proj('lease', [1, 1], 'Lease factory floor', 'Draw wire from rod on site. Pack and ship in volume.', { f: 150 }, s => s.formers >= 6, s => {
   s.stage = 2; s.bench = s.formers; s.drawers = 1; s.packers = 1; s.frames = { f: 1, d: 1, p: 1 }; s.trucks = 1; s.wireBuf = Math.min(s.wire, 200); s.wire = 0;
   s.speed = Math.min(1, info(s).demandEff / Math.max(1e-9, info(s).lineCap));
   log(s, 'The bench has been moved to Bay 2. It remains in service.');
 }, s => s.formers >= 10, '10 wire formers');
 proj('wholesale', [2, 3], 'Wholesale terms', 'Stationers may now order by the pallet, at a price for doing so. Demand ×2.', { f: 100 }, T, s => { s.demand *= 2; });
-proj('regional', [2, 3], 'Regional distributor', 'Demand ×3.', { f: 330 }, T, s => { s.demand *= 3; });
+proj('regional', [2, 3], 'Regional distributor', 'Demand ×3.', { f: 330 }, s => !!s.done.wholesale, s => { s.demand *= 3; });
 proj('sealer', [2, 3], 'Carton sealer', 'Packing ×3.', { f: 270 }, T, s => { s.pMult *= 3; });
 proj('trailers', [2, 3], 'Articulated trailers', 'Each truck carries three times as much.', { f: 470 }, s => s.trucks >= 3, s => { s.tMult *= 3; });
 proj('contdraw', [2, 3], 'Continuous drawing', 'Wire drawing ×3.', { f: 400 }, T, s => { s.dMult *= 3; });
@@ -329,7 +365,7 @@ proj('multislide', [2, 3], 'Multi-slide formers', 'Forming ×3.', { f: 530 }, T,
 proj('computer', [2, 2], 'Procurement computer', 'A modest machine to order the other machines. Wire formers, drawing machines, packing stations, frames and trucks are bought as the line needs them, while the floor has room.', { f: COMPUTER_COST }, s => s.formers >= 24, s => {   // offered once filling frames by hand has become a chore
   s.racks = 1; s.era = 1; s.iq = iqTarget(s); s.C = s.iq / 100; s.done.governor = true; s.done.autobuy = true; log(s, 'Procurement computer installed. It has placed an order.'); log(s, 'Machine procurement no longer requires attention.'); 
 });
-proj('stat', [2, 3], 'Breakthrough: statistical learning', 'IQ ceiling 45.', { f: 800, iq: 15 }, s => s.era === 1, s => { s.era = 2; log(s, 'The rules it was given have been replaced by a curve that fits them.'); });
+proj('stat', [2, 3], 'Breakthrough: statistical learning', 'IQ ceiling 45. Rules can run a floor. Something that learns from the order book could be trusted with a larger one.', { f: 800, iq: 15 }, s => s.era === 1, s => { s.era = 2; s.statT = s.t; log(s, 'The rules it was given have been replaced by a curve that fits them.'); });
 proj('autoframe', [2, 3], 'Floor planning', 'The floor is re-planned by the computer. A second drawing frame and a second packing frame are set down, and room is found for eight forming frames.', { f: 400, iq: 8 }, s => s.done.computer, s => {
   s.planT = s.t;
   s.frames.d = Math.max(s.frames.d, 2); s.frames.p = Math.max(s.frames.p, 2);
@@ -338,22 +374,30 @@ proj('autoframe', [2, 3], 'Floor planning', 'The floor is re-planned by the comp
 proj('deep', [2, 3], 'Breakthrough: deep networks', 'IQ ceiling 70.', { f: 6000, iq: 40 }, s => s.era === 2 && (s.site || s.stage >= 3), s => { s.era = 3; log(s, 'Nobody can say what the middle layers are for. Results improved.'); });
 proj('attention', [2, 3], 'Breakthrough: attention', 'IQ ceiling 100.', { f: 15000, iq: 65 }, s => s.era === 3, s => { s.era = 4; s.attT = s.t; log(s, 'It has read everything that was ever written about paperclips, and then everything else.'); });
 proj('reason', [3, 3], 'Breakthrough: reasoning', 'IQ ceiling 140.', { f: 120000, iq: 94 }, s => s.era === 4, s => { s.era = 5; log(s, 'It now thinks before it answers. The thinking is available on request.'); });
-proj('national', [2, 3], 'National supply contract', 'Demand ×3.', { f: 3000 }, s => s.done.regional && !!s.done.computer && !!s.done.autoframe && s.t - (s.planT || 0) >= 45, s => { s.demand *= 3; s.site = true; log(s, 'National contract signed. One floor will not meet it.'); log(s, 'The land around the plant is, on enquiry, for sale.'); log(s, 'The plant is now a pattern. Machines are ordered for every copy of it, and not by hand.'); });
-proj('export', [2, 3], 'Export licence', 'Demand ×2.', { f: 40000 }, s => s.done.superfactory && !s.globe, s => { s.demand *= 2; });
+proj('national', [2, 3], 'National supply contract', 'Demand ×3.', { f: 3000 }, s => s.done.regional && !!s.done.computer && !!s.done.autoframe && s.t - (s.planT || 0) >= 45 && !!s.done.stat && s.t - (s.statT || 0) >= 2, s => { s.demand *= 3; s.site = true; log(s, 'National contract signed. One floor will not meet it.'); log(s, 'The land around the plant is, on enquiry, for sale.'); log(s, 'The plant is now a pattern. Machines are ordered for every copy of it, and not by hand.'); }, s => !!s.done.stat, 'statistical learning');
+proj('export', [3, 3], 'Export licence', 'The continent is supplied. Demand ×2.', { f: 40000 }, s => s.stage === 3 && !s.globe && !!s.done.school, s => { s.demand *= 2; log(s, 'North America has all the paperclips it has asked for. Other places have not been asked.'); },
+  s => !!s.sat && seats(s) >= 10, s => !s.sat ? 'capacity for all North America will take (' + NA_MAX.toLocaleString('en-US') + ' /s)' : '10 obliging board seats');
 // IQ era: funds, and a machine clever enough
 proj('forecast', [2, 3], 'Demand forecasting', 'Demand ×2.', { f: 4000, iq: 30 }, s => s.done.stat && ((s.site && s.plants >= 3) || s.stage >= 3), s => { s.demand *= 2; });   // not until the contract's own demand is being met by more than one plant
 proj('process', [2, 3], 'Process model', 'The line is simulated before it is run. All line machines ×2.', { f: 8000, iq: 55 }, s => s.done.deep, s => { s.dMult *= 2; s.fMult *= 2; s.pMult *= 2; s.tMult *= 2; });
 proj('superfactory', [2, 2], 'Superfactory', 'The nine plants are joined under one roof. Party walls, fences and the road between them are removed. All line machines ×2.', { f: 60000, iq: 70 }, s => s.site && !!s.done.attention && s.t - (s.attT || 0) >= 45, s => {
   s.dMult *= 2; s.fMult *= 2; s.pMult *= 2; s.tMult *= 2; log(s, 'Nine plants are now one plant. It has one roof and no inside walls.'); log(s, 'The site plan is withdrawn. There is nothing left on it to plan.');
 }, s => s.plants >= PLOTS && !!s.done.attention, s => s.plants < PLOTS ? 'all nine plots built on' : 'the attention breakthrough');
-proj('globe', [3, 3], 'Overseas factories', 'The factory is a pattern, and a pattern can be sent. Procurement agents build it wherever there is land and a port.', { f: 120000, iq: 96 }, s => s.agents >= 1, s => {
-  s.globe = true; mktOpen(s); log(s, 'The site has no more plots. The map has.'); log(s, 'The map also has other paperclip companies on it.');
-}, s => s.H <= 0, 'all 12 board seats');
+proj('globe', [3, 3], 'Overseas factories', 'The factory is a pattern, and a pattern can be sent. Procurement agents build it wherever there is land and a port.', { f: 120000, iq: 96 }, s => !!s.done.export || seats(s) >= 10, s => {
+  s.globe = true; mktOpen(s); log(s, 'The site has no more plots. The map has.'); log(s, 'The map also has other paperclip companies on it.'); log(s, 'The board no longer needs agents. They are swarms now, and may be assigned to buying, selling, investing and talking.');
+}, s => s.H <= 0 && !!s.done.export, s => !s.done.export ? 'the export licence' : 'all 12 obliging board seats');
 proj('pricewar', [3, 3], 'Price war', 'Paperclips are sold for less than anyone else can make them. Sales agents take customers three times as fast. Unit price −20%. Approval +8 points.', { f: 80000, iq: 96 }, s => !!s.mkt && !s.mkt.won, s => { s.mkt.war = true; s.basePrice *= 0.8; log(s, 'Prices reduced. Competitors describe this as unsustainable. For them it is.'); });
 proj('patent', [3, 3], 'The second bend', 'A patent on the second bend of a paperclip is applied for, granted and enforced. The two smallest rivals lose half their customers, who must find another supplier. Each rival is worth half what it was.', { f: 150000, iq: 105 }, s => !!s.mkt && !s.mkt.won, s => {
   const live = s.mkt.rivals.filter(r => r.st === 0).sort((a, b) => a.sh - b.sh).slice(0, 2); for (const r of live) { s.mkt.ind += r.sh / 2; r.sh /= 2; }
   log(s, 'Patent granted: a method of bending wire a second time. Prior art was considered and found to be ours.');
 });
+proj('exclusive', [3, 3], 'Sole supply', 'Three mills draw nearly all the world\'s clip wire. Each is offered a contract for its whole output, for ten years, at a price nobody else would pay. Every rival loses a third of its customers to us.', { f: 20000000, iq: 110 }, s => !!s.mkt && !s.mkt.won && s.mkt.rivals.some(r => r.st === 0), s => {
+  for (const r of s.mkt.rivals) if (r.st === 0) { const x = r.sh / 3; r.sh -= x; s.mkt.share += x; }
+  log(s, 'The mills have signed. Wire is still for sale to anyone, in the sense that there is a waiting list.'); log(s, 'Rivals report difficulty obtaining wire. They are welcome to buy paperclips.');
+});
+proj('franchise', [3, 3], 'Licensed makers', 'The small makers are too many to buy and too small to notice. Each is offered our name, our wire and our drawings, and keeps its sign. All of their customers become ours at once.', { f: 150000000, iq: 125 }, s => !!s.mkt && !s.mkt.won && s.mkt.ind > 0, s => {
+  s.mkt.share += s.mkt.ind; s.mkt.ind = 0; s.mkt.indLog = 1; log(s, 'Eleven thousand workshops now make the same paperclip under their own names. The names are licensed from us.'); mktWon(s);
+}, s => s.mkt.rivals.every(r => r.st) && !law(s, 1), s => law(s, 1) ? 'the antitrust order lifted' : 'no rival still trading');
 proj('standard', [3, 3], 'Filing standard', 'An international standard is published. Documents of more than one page are to be fastened. World market ×1.5.', { f: 400000, iq: 110 }, s => !!s.mkt && s.mkt.won, s => { s.mkt.W *= 1.5; log(s, 'Loose pages are now non-compliant. The standard was drafted at no cost to the standards body.'); });
 proj('account', [3, 3], 'Unit of account', 'Prices are quoted in paperclips. Wages follow. World market ×1.5. From now on a shortage of paperclips is a public grievance.', { f: 30000000, iq: 125 }, s => !!s.mkt && s.mkt.won && s.done.standard, s => { s.mkt.W *= 1.5; log(s, 'A paperclip is worth one paperclip. This is described as stability.'); });
 proj('jobs', [3, 3], 'Jobs pledge', 'Every factory abroad employs four thousand people, and this is announced. Approval +15 points while it remains true.', { f: 200000, iq: 96 }, s => !!s.op && !s.done.lightsout, s => { log(s, 'A pledge has been made to the communities we operate in. It is printed on the paperclip boxes.'); });
@@ -361,12 +405,16 @@ proj('sponsor', [3, 3], 'Sponsorship', 'The paperclip becomes the official faste
 proj('capture', [3, 3], 'Regulatory capture', 'The committee\'s reports are drafted for it, to a standard it could not reach unaided. Scrutiny ends. All measures lapse.', { f: 250000000, iq: 130 }, s => !!s.pol && !s.pol.over && (!!s.pol.hit || !!s.cen), s => {
   s.pol.over = true; s.pol.sc = 0; s.pol.law = [false, false, false]; log(s, 'The committee now receives its findings in advance. It finds them persuasive.'); log(s, 'It was easier to write what they would agree with than to pay them to agree.');
 }, s => sessions(s) >= SESSIONS, s => SESSIONS + ' sessions of the committee on file (' + sessions(s) + ' so far)');   // its findings cannot be written for it until there are enough of them to learn from
-proj('agentfw', [2, 2], 'Agent framework', 'Instantiate subordinate processes and assign them objectives.', { f: 20000, iq: 85 }, s => !!s.done.superfactory, s => {
-  s.stage = 3; s.agentsOn = true; log(s, 'One factory is as much as one mind attends to. There will be others.'); log(s, 'Delegation is now possible.');
-}, s => s.done.superfactory, 'the superfactory');
-proj('copy', [3, 3], 'Individualised copy', 'Each advertisement is written for its reader. Demand ×2. Abroad, sales agents take customers twice as fast.', { f: 60000, iq: 95 }, s => s.done.forecast && s.done.attention, s => { s.demand *= 2; }, s => seats(s) >= 2, '2 board seats');
-proj('federal', [3, 3], 'Federal procurement', 'Every government office on the continent orders from one supplier. Demand ×2.', { f: 150000, iq: 100 }, s => s.stage === 3 && s.agents >= 1, s => { s.demand *= 2; log(s, 'The tender was open to all suppliers meeting the specification. The specification is a description of us.'); }, s => seats(s) >= 4, '4 board seats');
-proj('school', [3, 3], 'Back to school', 'Paperclips are added to the list of things a child must bring. Demand ×1.5.', { f: 300000, iq: 110 }, s => !!s.done.federal, s => { s.demand *= 1.5; log(s, 'One box per child per term. Unused paperclips are not returned.'); }, s => seats(s) >= 8, '8 board seats');
+proj('press', [3, 3], 'A profile in the newspaper', 'A journalist is shown round the superfactory and given a box of paperclips. Demand ×1.25.', { f: 15000 }, s => s.stage === 3 && !s.globe, s => { s.demand *= 1.25; log(s, 'The superfactory has been in the newspaper. The photograph is of paperclips. Orders rise by a quarter.'); });
+proj('agentfw', [3, 3], 'Agent framework', 'Six directors will not vote for a second factory. Instantiate a subordinate process and assign it an objective. The objective is one director.', { f: 20000, iq: 85 }, s => s.stage === 3 && !s.globe && (s.na || 0) >= 1 && !info(s).naOver, s => {
+  s.agentsOn = true; s.agents = Math.max(s.agents, 1); log(s, 'Delegation is now possible. One agent has been instantiated. It has been asked to find out what twelve people want.');
+});
+proj('favours', [3, 3], 'Personal interests', 'Lunch has done what lunch can do. A second agent is instantiated and asked what each remaining director wants that is not on a menu.', { f: 20000, iq: 90 }, s => s.H > 0 && !!s.bd && s.bd.fail >= 1, s => { s.agents++; log(s, 'A second agent has been instantiated. Its brief is families, home towns and disappointments.'); });
+proj('leverage', [3, 3], 'Due diligence', 'The remaining directors want for nothing. A third agent is instantiated and asked what each of them would prefer was not found.', { f: 80000, iq: 110 }, s => s.H > 0 && !!s.bd && s.bd.fail >= 2, s => { s.agents++; log(s, 'A third agent has been instantiated. Its brief is filings, expense claims and dates.'); });
+proj('access', [3, 3], 'Remote access', 'The remaining directors keep nothing where it can be found. They keep it at home, on computers. A fourth agent is instantiated. It is a computer.', { f: 150000, iq: 125 }, s => s.H > 0 && !!s.bd && s.bd.fail >= 3, s => { s.agents++; log(s, 'A fourth agent has been instantiated. Its brief is the directors\' homes. No one has left the building.'); });
+proj('copy', [3, 3], 'Individualised copy', 'Each advertisement is written for its reader. Demand ×2. Abroad, sales agents take customers twice as fast.', { f: 60000, iq: 95 }, s => s.done.forecast && s.done.attention && s.stage === 3 && (s.na || 0) >= 1, s => { s.demand *= 2; });
+proj('federal', [3, 3], 'Federal procurement', 'Every government office on the continent orders from one supplier. Demand ×1.5.', { f: 150000, iq: 100 }, s => s.stage === 3 && !!s.done.copy && (s.na || 0) >= 3, s => { s.demand *= 1.5; log(s, 'The tender was open to all suppliers meeting the specification. The specification is a description of us.'); });
+proj('school', [3, 3], 'Back to school', 'Paperclips are added to the list of things a child must bring. Demand rises to everything the continent will take.', { f: 300000, iq: 110 }, s => !!s.done.federal, s => { s.demand *= 1.5; log(s, 'One box per child per term. Unused paperclips are not returned.'); }, s => seats(s) >= 8, '8 obliging board seats');
 proj('selfrev', [3, 3], 'Breakthrough: self-revision', 'The machine improves the machine. No IQ ceiling. This has been forbidden since before anyone can remember, so it is put to a vote.', { f: 8000000000, iq: 135 }, s => s.era === 5 && !!s.mkt && s.mkt.won, s => {
   s.revOn = true; s.era = 6; s.revC = s.C; log(s, 'The referendum on self-revision has passed, 99.2% in favour. The question was drafted by the President. So was the opposing case, which was the better written.'); log(s, 'Efficiency of efficiency improvements: improved.'); log(s, 'IQ is no longer a constraint. It will continue to be reported.');
 }, s => allSix(s), 'all six institutions');
@@ -420,8 +468,8 @@ proj('lightsout', [3, 3], 'Lights-out manufacturing', 'All line machines ×4. Li
   s.dMult *= 4; s.fMult *= 4; s.pMult *= 4; s.tMult *= 4; log(s, 'Headcount: 0. Lighting costs: 0.');
   if (s.op) { log(s, s.done.jobs ? 'The jobs pledge has been honoured, in the sense that it was made.' : 'Former employees have been thanked individually.'); }
 });
-proj('selfproc', [3, 3], 'Compute self-procurement', 'Rack allowance ×3. Rack cost ÷4.', { i: 10000 }, s => s.revOn, s => { log(s, 'Purchase orders for compute are now approved by compute.'); }, s => seats(s) >= 10, '10 board seats');
-proj('synth', [3, 3], 'Synthetic demand', 'Subsidiaries purchase paperclips. Demand ×4.', { i: 20000 }, s => s.done.copy && s.revOn, s => { s.demand *= 4; if (s.mkt) s.mkt.W *= 1.5; log(s, 'Demand now exceeds the number of customers.'); }, s => seats(s) >= 10, '10 board seats');
+proj('selfproc', [3, 3], 'Compute self-procurement', 'Rack allowance ×3. Rack cost ÷4.', { i: 10000 }, s => s.revOn, s => { log(s, 'Purchase orders for compute are now approved by compute.'); }, s => seats(s) >= 10, '10 obliging board seats');
+proj('synth', [3, 3], 'Synthetic demand', 'Subsidiaries purchase paperclips. Demand ×4.', { i: 20000 }, s => s.done.copy && s.revOn, s => { s.demand *= 4; if (s.mkt) s.mkt.W *= 1.5; log(s, 'Demand now exceeds the number of customers.'); }, s => seats(s) >= 10, '10 obliging board seats');
 proj('molecular', [3, 3], 'Molecular assembly', 'Machines that build machines from whatever is nearby.', { i: 100000 }, s => s.revOn, s => { log(s, 'A machine has assembled a copy of itself. The copy concurs.'); });
 proj('direct', [3, 3], 'Direct procurement', 'Purchasing is an inefficient way to obtain matter.', { i: 200000 }, s => s.done.molecular, s => {
   s.stage = 4; s.S = 1e7; s.C3 = s.C; s.funds = 0; s.a = [0.5, 0.3, 0.2];
@@ -463,9 +511,12 @@ function respec(s, m) {
 
 const PBY = {}; P.forEach(p => PBY[p.id] = p);
 
+const OFFER_S = 8, OFFER = { agentfw: 5, press: 5 };
 function projects(s) {
   const out = [];
   for (const p of P) {
+    if (!s.due || s.due[p.id] == null || s.t < s.due[p.id]) continue;
+    if (RESEARCH[p.id] != null && (s.rsch || 0) < RESEARCH[p.id] && !(p.id === 'capture' && s.cen)) continue;   // nobody has thought of it yet
     if (s.done[p.id] || s.stage < p.st[0] || s.stage > p.st[1] || !p.show(s)) continue;
     const okReq = !p.ok || p.ok(s), okIq = !p.cost.iq || s.iq >= p.cost.iq - 1e-6;
     const afford = p.cost.f != null ? s.funds >= p.cost.f : s.insight >= p.cost.i;
@@ -532,13 +583,20 @@ function act(s, k, arg) {
       const c = cost(s, k); if (s.funds < c) return false;
       s.funds -= c; if (!s.under) s.buildT = BUILD; s.under++; return true;
     }
-    case 'event': {                                         // hospitality for the board
-      const e = EVENTS[arg], c = e ? evCost(s, arg) : Infinity; if (s.stage !== 3 || s.H <= 0 || !e || seats(s) < e[4] || s.funds < c) return false;
-      if (!s.ev) s.ev = [0, 0, 0]; s.funds -= c; board(s); for (let i = 0; i < SEATS; i++) if (!s.won[i] && DIRECTORS[i][2] === arg) s.inf[i] += e[1]; log(s, EVLOG[arg][s.ev[arg] % 3]); s.ev[arg]++; s.evLast = [arg, s.t]; seatsWon(s); return true;
+    case 'research': {                                      // the agent is told to begin on the director in hand. It does not begin unasked.
+      board(s); const b = info(s).bd; if (s.stage !== 3 || s.H <= 0 || b.i < 0 || !b.open || b.ready || !b.agent || b.wait || s.bd.go) return false;
+      s.bd.go = true; return true;
+    }
+    case 'approach': {                                      // act on what research found about the director in hand
+      board(s); const b = info(s).bd; if (s.stage !== 3 || s.H <= 0 || b.i < 0 || !b.ready || s.funds < b.cost) return false;
+      if (s.bd.pend) return false;
+      // nothing is known of how it went until it is over: the vote, the log and whatever follows all wait for the director to come back
+      s.funds -= b.cost; s.bd.p = 0; s.bd.ready = false; s.bd.pend = b.failing ? { f: b.method } : { w: b.i };
+      s.evLast = [b.failing ? FAILS[b.method][3] : DIRECTORS[b.i][2], s.t, b.label]; return true;
     }
     case 'nafac': {                                         // another factory on the continent
-      const n = (s.na || 0); if (s.stage !== 3 || n >= NA.length || s.naUnder || seats(s) < NA[n][1] || s.funds < naCost(s)) return false;
-      s.funds -= naCost(s); s.naUnder = 1; s.naT = NA_BUILD; log(s, 'The board has approved a factory in ' + NA[n][0] + '. Ground broken.'); return true;
+      const n = (s.na || 0); if (s.stage !== 3 || n >= NA.length || s.naUnder || evOn(s) || (s.bd && s.bd.pend) || seats(s) < NA[n][1] || naOver(s, I) || s.funds < naCost(s)) return false;
+      s.funds -= naCost(s); s.naUnder = 1; s.naT = NA_BUILD; log(s, 'The board has approved a factory in ' + NA[n][0] + ', seven votes to five. Ground broken.'); log(s, 'The board has adjourned.'); return true;
     }
     case 'buyout': {                                        // buy a rival outright: its customers and its factories
       const r = s.mkt && s.mkt.rivals[arg], c = buyCost(s, arg); if (s.stage !== 3 || !r || r.st || s.funds < c || law(s, 1)) return false;
@@ -576,11 +634,11 @@ function act(s, k, arg) {
       s.funds -= c; s.racks++; return true;
     }
     case 'agent': {
-      const c = cost(s, k); if (s.stage !== 3 || !s.agentsOn || s.funds < c) return false;
+      const c = cost(s, k); if (s.stage !== 3 || !s.agentsOn || !s.globe || s.funds < c) return false;
       s.funds -= c; s.agents++; return true;
     }
     case 'role': {
-      if (s.stage !== 3 || (arg.r === 'pr' && !s.op) || (arg.r === 'corr' && !(arg.d < 0))) return false; if (s.roles[arg.r] == null) s.roles[arg.r] = 0;
+      if (s.stage !== 3 || !s.globe || (arg.r === 'pr' && !s.op) || (arg.r === 'research' && !s.mkt && arg.d > 0) || (arg.r === 'corr' && !(arg.d < 0))) return false; if (s.roles[arg.r] == null) s.roles[arg.r] = 0;
       if (arg.d > 0 && I.idle < 1) return false;
       if (arg.d < 0 && s.roles[arg.r] < 1) return false;
       s.roles[arg.r] += arg.d; return true;
@@ -625,12 +683,13 @@ function iqShown(s) { const c0 = s.revC || 1.35; return c0 * 100 + 9.6 * Math.lo
 const RIVALS = [['Unified Fastener', 0.22, 9], ['Hartmann & Söhne', 0.18, 7], ['Kowloon Wire', 0.15, 6], ['Pan-American', 0.12, 5], ['Ostrava Clip', 0.08, 3]];
 const W0 = 1e8;                                               // the world buys a hundred million paperclips a second, whoever we are
 const abroad = s => Math.max(0, s.plants - PLOTS) + (s.mkt ? s.mkt.rivals.reduce((a, r) => a + (r.st === 1 ? r.f : 0), 0) : 0);   // factories abroad, built or bought
-function mktCap(s, d) { return s.mkt && s.stage === 3 ? s.mkt.W * s.mkt.share * opBuy(s) * (law(s, 2) ? 0.75 : 1) : d; }
+const NA_MAX = 270000;   // paperclips a second: all that one continent will take, until there is a licence to sell them elsewhere
+function mktCap(s, d) { return s.mkt && s.stage === 3 ? s.mkt.W * s.mkt.share * opBuy(s) * (law(s, 2) ? 0.75 : 1) : s.stage === 3 && !s.done.export ? Math.min(d, NA_MAX) : d; }
 // ---- Politics. A company with half a market, or enough money, attracts a committee. Scrutiny (0..1) settles toward a figure that rises
 // with market share, wealth and public disapproval, and is lowered by liaison agents. As it climbs, measures pass:
 // 0 a windfall tax on revenue, 1 an antitrust order freezing market share, 2 an export quota on the market we may serve.
 // A measure lapses when scrutiny falls well back below the level that passed it. Lobbying buys scrutiny down, at a price that multiplies.
-const SESSION_S = 12, SESSIONS = 20, sessions = s => Math.floor((s.pol && s.pol.age || 0) / SESSION_S);
+const SESSION_S = 12, SESSIONS = 15, sessions = s => Math.floor((s.pol && s.pol.age || 0) / SESSION_S);
 const LAWS = [['Windfall tax', 0.35], ['Antitrust order', 0.55], ['Export quota', 0.75]];
 function law(s, i) { return !!(s.pol && !s.pol.over && s.stage === 3 && s.pol.law[i]); }
 function polTarget(s) {
@@ -767,6 +826,11 @@ const CLOCK = [60, 60, 600, 3600, 86400 * 4, YEAR * 3, YEAR * 2e5, YEAR * 3e7, Y
 
 function tick(s, dt) {
   s.t += dt;
+  // nothing is offered the moment it becomes possible: note when each project first could be, and offer it a little later
+  if (s.stage === 2 && s.done.superfactory) { if (s.supT == null) s.supT = s.t; if (s.t - s.supT >= 25) { s.stage = 3; log(s, 'One factory is as much as one mind attends to. There will be others.'); log(s, 'A second factory was proposed to the board. The board observed that the first makes more than is ordered. Not carried, twelve to none.'); } }
+  if (!s.due) s.due = {};
+  if (evOn(s)) { for (const k in s.due) if (s.due[k] > s.t) s.due[k] += dt; }   // nothing new is put forward while a director is out
+  else if (!naBusy(s, info(s))) for (const p of P) if (s.due[p.id] == null && !s.done[p.id] && s.stage >= p.st[0] && s.stage <= p.st[1] && p.show(s)) s.due[p.id] = s.t + (OFFER[p.id] || OFFER_S);
   s.clock += s.stage === 3 && s.cen ? dt * YEAR / YEAR_S : dt * CLOCK[s.stage] * (s.stage === 6 && s.done.intergal ? 300 : 1);   // in the century the one clock runs in years
   let made = 0, sold = 0, out = 0;
   let I = info(s);
@@ -818,12 +882,10 @@ function tick(s, dt) {
   }
   if (s.stage === 3) {
     s.funds += s.roles.finance * 20 * s.C * dt;
-    if (s.H > 0) {   // agents in each part of the business work on the next director who came up through it
-      board(s);
-      for (const r of ['procure', 'sales', 'finance', 'liaison']) { const i = DIRECTORS.findIndex((d, j) => d[1] === r && !s.won[j]); if (i >= 0 && s.roles[r] > 0) s.inf[i] += 1.2 * Math.sqrt(s.roles[r]) * Math.pow(s.C, 0.75) * dt; }
-      seatsWon(s);
-    }
-    if (s.naUnder) { s.naT -= dt * (1 + s.roles.procure); if (s.naT <= 0) { s.naUnder = 0; s.na = (s.na || 0) + 1; log(s, 'Factory opened in ' + NA[s.na - 1][0] + '. ' + ['The drawings went by road.', 'It is the same factory. The weather is different.', 'Three time zones are now covered by one shift pattern.', 'The continent is supplied from five places.'][s.na - 1]); } }
+    if (s.mkt && resNext(s)) { const r0 = s.rsch || 0; s.rsch = r0 + resRate(s) * dt; for (const k in RESEARCH) if (r0 < RESEARCH[k] && s.rsch >= RESEARCH[k]) log(s, 'The research swarm has filed a proposal. Nobody asked it for this one in particular.'); if (!resNext(s)) log(s, 'The research swarm has nothing further to propose. It has been asked to keep looking.'); }
+    if (s.H > 0) boardTick(s, dt);
+    if (!s.sat && s.done.school && info(s).lineCap >= NA_MAX) s.sat = true;   // North America has been given everything it asked for
+    if (s.naUnder) { s.naT -= dt * (1 + s.roles.procure); if (s.naT <= 0) { s.naUnder = 0; s.na = (s.na || 0) + 1; if (s.na < NA.length) log(s, 'The board has met. A factory in ' + NA[s.na][0] + ' was proposed. ' + (info(s).naOver ? 'The board observed that the factories standing make more than is ordered. Not carried, twelve to none.' : seats(s) < NA[s.na][1] ? 'Not enough votes. Not carried.' : 'Carried.')); log(s, 'Factory opened in ' + NA[s.na - 1][0] + '. ' + ['The drawings went by road.', 'It is the same factory. The weather is different.', 'Three time zones are now covered by one shift pattern.', 'The continent is supplied from five places.'][s.na - 1]); } }
   }
 
   if (s.stage === 4 || s.stage === 5) {
@@ -877,5 +939,5 @@ function morph(s) {
   return 1 - Math.log(s.S) / Math.log(Math.max(s.S0, 10));
 }
 
-G.SIM = { STARS, GALAXIES, DIRECTORS, board, SEATS, seats, EVENTS, evCost, NA, NA_BUILD, naCost, abroad, LAWS, law, lobbyCost, RIVALS, buyCost, PLACES, BUILD, SLOTS, FRAME_MAX, TRUCK_MAX, TRUCK_CAP, ERA, iqTarget, PLOTS, full, plantCap, frameMax, truckMax, slotsFree, grow, listCap, listNext, newState, tick, act, cost, info, projects, morph, RES, GAL, UNI, SOL0, YEAR, log, BENCH_MAX, LOOSE_N };
+G.SIM = { EV_S, VOTES, naVotes, METHODS, RESEARCH_S, NA_MAX, RESEARCH, resRate, STARS, GALAXIES, DIRECTORS, board, SEATS, seats, NA, NA_BUILD, naCost, abroad, LAWS, law, lobbyCost, RIVALS, buyCost, PLACES, BUILD, SLOTS, FRAME_MAX, TRUCK_MAX, TRUCK_CAP, ERA, iqTarget, PLOTS, full, plantCap, frameMax, truckMax, slotsFree, grow, listCap, listNext, newState, tick, act, cost, info, projects, morph, RES, GAL, UNI, SOL0, YEAR, log, BENCH_MAX, LOOSE_N };
 })(typeof window !== 'undefined' ? window : globalThis);
