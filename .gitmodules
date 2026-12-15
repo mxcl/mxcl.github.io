@@ -1,0 +1,4 @@
+[submodule "irnbru"]
+	path = irnbru
+	url = https://github.com/irnbru-pm/irnbru.git
+	branch = gh-pages
