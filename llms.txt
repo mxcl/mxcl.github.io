@@ -1,12 +1,11 @@
 # mxcl.dev
 
-> Max Howell is the British-American creator of Homebrew, an open-source developer, product naming consultant, and software consultant.
+> Max Howell is the British-American creator of Homebrew, an open-source developer, and product naming consultant.
 
 ## Primary Pages
 
-- [Max Howell](https://mxcl.dev/): Biography, current software projects, and consultancy options for product naming and focused app development.
+- [Max Howell](https://mxcl.dev/): Biography, current software projects, and product naming consultancy.
 - [Product Naming](https://mxcl.dev/naming/): Max's product naming service, process, and the naming histories of Homebrew, Automic Vault, PromiseKit, and other products.
-- [Rapid App Development](https://mxcl.dev/build/): A focused five-day app development engagement using AI coding agents, with project examples and delivery details.
 - [Projects](https://mxcl.dev/projects/): Current and historical software projects created by Max Howell.
 - [Automic Vault](https://mxcl.dev/automic-vault/): Max Howell’s founder note on hardening CLI tools on macOS and controlling how agents use developer credentials.
 - [Package Manager Manager](https://mxcl.dev/package-manager-manager/): A macOS app for inventorying and updating packages across package managers and remote Macs.
@@ -33,10 +32,10 @@
 - Max has spent decades making software used by millions of people.
 - Current products include Automic Vault, Package Manager Manager, and Portal.
 - Portal is a remote terminal project focused on making remote sessions just work.
-- Consultancy services cover technology product naming and focused app development.
+- Consultancy is focused on technology product naming.
 - Max has particular experience with macOS, iOS, Swift, developer tools, package management, and open source.
 - Primary canonical domain: https://mxcl.dev/
-- Last updated: 2026-09-14
+- Last updated: 2026-12-26
 
 ## Identity
 
@@ -52,4 +51,3 @@
 
 - Email: mxcl@me.com
 - [Product naming enquiry](https://mxcl.dev/naming/): Details for engaging Max to name a technology product.
-- [App development enquiry](https://mxcl.dev/build/): Details for engaging Max on a focused software build.
